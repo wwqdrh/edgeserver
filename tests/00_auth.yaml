@@ -1,0 +1,51 @@
+# 功能：门店账号登录：A/B 店 token 提取（senv 供后续模块 genv 引用）、错误密码 400、未登录/伪造 token 401
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000001"
+    json@password: store123456
+  expect:
+    status: 200
+    json=@msg: 登录成功
+    json=@store.name: 演示门店
+    json=@staff.role: manager
+  action:
+    json@accessToken: senv@user_token
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000002"
+    json@password: store123456
+  expect:
+    status: 200
+    json=@msg: 登录成功
+    json=@store.name: 演示门店B
+  action:
+    json@accessToken: senv@user_token_b
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000001"
+    json@password: wrong-password
+  expect:
+    status: 400
+    json=@msg: 账号或密码错误
+- url: /api/room-types
+  method: get
+  expect:
+    status: 401
+- url: /api/room-types
+  method: get
+  args:
+    header@storeapp: invalid-token-abc
+  expect:
+    status: 401
+- url: /api/staff/auth/profile
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@msg: 查询成功
+    json=@data.staff.nickname: 门店管理员
+    json=@data.store.code: demo

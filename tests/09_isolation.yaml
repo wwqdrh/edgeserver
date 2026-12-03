@@ -1,0 +1,102 @@
+# 功能：多门店数据隔离：B 店独立建房型/房间/订单；A 店不可见 B 店数据、不可跨店操作；同名资源门店内独立
+- id: 1
+  url: /api/room-types
+  method: post
+  args:
+    header@storeapp: genv@user_token_b
+    json@name: 大床房
+    json@price: 500
+    json@capacity: 2
+  expect:
+    status: 200
+    json=@msg: 房型创建成功
+    json=@data.name: 大床房
+    json=@data.store_id: 2
+  action:
+    json@data.id: senv@iso_rt_b_id
+- id: 2
+  url: /api/room-types
+  method: get
+  args:
+    header@storeapp: genv@user_token_b
+  expect:
+    status: 200
+    json=@length@data: 1
+    json=@data.0.name: 大床房
+    json=@data.0.price: 500
+- id: 3
+  url: /api/room-types
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@length@data: 7
+- id: 4
+  url: /api/rooms
+  method: post
+  args:
+    header@storeapp: genv@user_token_b
+    json@room_number: "101"
+    json@floor: 1
+    json@room_type_id: genv@iso_rt_b_id
+  expect:
+    status: 200
+    json=@msg: 房间创建成功
+    json=@data.store_id: 2
+  action:
+    json@data.id: senv@iso_room_b_id
+- id: 5
+  url: /api/rooms
+  method: get
+  args:
+    header@storeapp: genv@user_token_b
+  expect:
+    status: 200
+    json=@length@data: 1
+    json=@data.0.room_number: "101"
+- id: 6
+  url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token_b
+    json@room_id: genv@iso_room_b_id
+    json@guest_name: 隔离测试客人
+    json@check_in_date: "2026-12-01"
+    json@check_out_date: "2026-12-03"
+    json@amount: 1000
+  expect:
+    status: 200
+    json=@msg: 订单创建成功
+    json=@data.store_id: 2
+    json=@data.order_no: HT20261201001
+  action:
+    json@data.id: senv@iso_order_b_id
+- id: 7
+  url: /api/orders/:id
+  method: get
+  args:
+    uri@id: genv@iso_order_b_id
+    header@storeapp: genv@user_token
+  expect:
+    status: 400
+    json=@msg: 订单不存在
+- id: 8
+  url: /api/room-types/:id
+  method: put
+  args:
+    uri@id: genv@iso_rt_b_id
+    header@storeapp: genv@user_token
+    json@price: 1
+  expect:
+    status: 400
+    json=@msg: 房型不存在
+- id: 9
+  url: /api/orders
+  method: get
+  args:
+    header@storeapp: genv@user_token_b
+  expect:
+    status: 200
+    json=@length@data: 1
+    json=@data.0.guest_name: 隔离测试客人

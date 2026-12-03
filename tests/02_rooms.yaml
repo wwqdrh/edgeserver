@@ -1,0 +1,139 @@
+# 功能：房间模块用例：种子列表与床位 JSON 断言、创建重复房号/重复床位名 400、部分更新与转标准房、可订明细
+- url: /api/rooms
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@msg: 查询成功
+    json=@length@data: 18
+    json=@data.0.room_number: "101"
+    json=@data.14.room_number: "303"
+    json=@data.14.floor: 3
+    json=@data.14.beds.0.name: 床位A
+    json=@data.14.beds.0.price: 65
+    json=@data.14.beds.3.name: 床位D
+    json=@data.17.room_number: "306"
+    json=@data.17.beds.5.name: 床位F
+    json=@data.17.beds.5.price: 55
+- url: /api/rooms
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_number: "101"
+    json@floor: 1
+    json@room_type_id: 1
+  expect:
+    status: 400
+    json=@msg: 房间号 101 已存在
+- url: /api/rooms
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_number: "401"
+    json@floor: 4
+    json@room_type_id: 1
+    json@base_status: clean
+  expect:
+    status: 200
+    json=@msg: 房间创建成功
+    json=@data.room_number: "401"
+  action:
+    json@data.id: senv@extra_room_id
+- url: /api/rooms
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_number: "402"
+    json@floor: 4
+    json@room_type_id: 6
+    json@beds: '[{"name":"床位A","price":60},{"name":"床位A","price":61}]'
+  expect:
+    status: 400
+    json=@msg: 床位名称重复
+- url: /api/rooms/:id
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@extra_room_id
+    json@base_status: dirty
+  expect:
+    status: 200
+    json=@msg: 房间更新成功
+    json=@data.base_status: dirty
+- url: /api/rooms/:id
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@extra_room_id
+    json@beds: '[{"name":"床位A","price":99},{"name":"床位B","price":99}]'
+  expect:
+    status: 200
+    json=@msg: 房间更新成功
+    json=@data.beds.0.name: 床位A
+    json=@data.beds.1.price: 99
+- url: /api/rooms/:id
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@extra_room_id
+    json@beds: []
+  expect:
+    status: 200
+    json=@msg: 房间更新成功
+- url: /api/rooms/:id/availability
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 15
+    query@start: 2030-03-01
+    query@end: 2030-03-02
+  expect:
+    status: 200
+    json=@msg: 查询成功
+    json=@data.bookable: true
+    json=@length@data.freeBeds: 4
+    json=@length@data.occupiedBeds: 0
+    json=@length@data.conflictOrders: 0
+    json=@data.room.room_number: "303"
+- url: /api/rooms/:id/availability
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 18
+    query@start: 2030-03-01
+    query@end: 2030-03-02
+  expect:
+    status: 200
+    json=@data.bookable: true
+    json=@length@data.freeBeds: 6
+- url: /api/rooms/:id/availability
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 1
+    query@start: 2030-03-01
+    query@end: 2030-03-02
+  expect:
+    status: 200
+    json=@data.bookable: true
+    json=@length@data.freeBeds: 0
+    json=@length@data.occupiedBeds: 0
+- url: /api/rooms/:id/availability
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 15
+  expect:
+    status: 400
+    json=@msg: start 和 end 参数必填
+- url: /api/rooms/:id/availability
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 999
+    query@start: 2030-03-01
+    query@end: 2030-03-02
+  expect:
+    status: 400
+    json=@msg: 房间不存在

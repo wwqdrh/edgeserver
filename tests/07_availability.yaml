@@ -1,0 +1,63 @@
+# 功能：可订明细用例：空房全空闲、青旅房床位占用明细、标准房整房冲突、参数/房间不存在 400
+- url: /api/rooms/:id/availability
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 15
+    query@start: 2030-05-01
+    query@end: 2030-05-02
+  expect:
+    status: 200
+    json=@data.bookable: true
+    json=@length@data.freeBeds: 4
+    json=@length@data.occupiedBeds: 0
+    json=@length@data.conflictOrders: 0
+- url: /api/rooms/:id/availability
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 18
+    query@start: 2030-03-01
+    query@end: 2030-03-02
+  expect:
+    status: 200
+    json=@data.bookable: true
+    json=@length@data.freeBeds: 4
+    json=@length@data.occupiedBeds: 2
+    json=@data.occupiedBeds.0.bedName: 床位B
+    json=@data.occupiedBeds.0.guestName: 换房客
+    json=@data.occupiedBeds.0.orderNo: HT20300301001
+    json=@data.occupiedBeds.1.bedName: 床位C
+    json=@data.occupiedBeds.1.guestName: 占床客
+    json=@data.occupiedBeds.1.orderNo: HT20300301002
+    json=@length@data.conflictOrders: 2
+- url: /api/rooms/:id/availability
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 1
+    query@start: 2030-07-02
+    query@end: 2030-07-04
+  expect:
+    status: 200
+    json=@data.bookable: false
+    json=@length@data.conflictOrders: 1
+    json=@data.conflictOrders.0.order_no: HT20300702001
+- url: /api/rooms/:id/availability
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 999
+    query@start: 2030-03-01
+    query@end: 2030-03-02
+  expect:
+    status: 400
+    json=@msg: 房间不存在
+- url: /api/rooms/:id/availability
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 15
+  expect:
+    status: 400
+    json=@msg: start 和 end 参数必填

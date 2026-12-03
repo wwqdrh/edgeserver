@@ -1,0 +1,158 @@
+# 功能：取消与退款用例：取消全额退款+房间释放+幂等 400、部分退款金额与原口径、日期校验 400、退款列表排序、预览不改单
+- url: /api/rooms/:id
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 4
+    json@base_status: dirty
+  expect:
+    status: 200
+    json=@data.base_status: dirty
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 4
+    json@guest_name: 取消客
+    json@check_in_date: 2030-08-01
+    json@check_out_date: 2030-08-03
+    json@amount: 800
+    json@deposit: 100
+  expect:
+    status: 200
+    json=@data.order_no: HT20300801001
+  action:
+    json@data.id: senv@oC
+- url: /api/orders/:id/cancel
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oC
+  expect:
+    status: 200
+    json=@msg: 订单已取消
+    json=@data.order.status: cancelled
+    json=@data.refund.type: full
+    json=@data.refund.refund_amount: 800
+    json=@data.refund.original_amount: 800
+    json=@data.refund.reason: 取消订单
+- url: /api/rooms
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@data.3.base_status: clean
+- url: /api/orders/:id/cancel
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oC
+  expect:
+    status: 400
+    json=@msg: 订单已取消
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 18
+    json@bed_name: 床位E
+    json@guest_name: 提退客
+    json@check_in_date: 2030-09-01
+    json@check_out_date: 2030-09-10
+    json@amount: 495
+  expect:
+    status: 200
+    json=@data.order_no: HT20300901001
+  action:
+    json@data.id: senv@oP
+- url: /api/orders/:id/refund
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oP
+    json@actual_check_out_date: 2030-09-04
+  expect:
+    status: 200
+    json=@msg: 部分退款成功
+    json=@data.order.check_out_date: 2030-09-04
+    json=@data.order.status: checked_out
+    json=@data.refund.type: partial
+    json=@data.refund.refund_amount: 330
+    json=@data.refund.original_amount: 495
+    json=@data.refund.check_out_date: 2030-09-10
+    json=@data.refund.original_nights: 9
+    json=@data.refund.actual_check_out_date: 2030-09-04
+    json=@data.refund.actual_nights: 3
+- url: /api/orders/:id/refund
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oP
+    json@actual_check_out_date: 2030-09-10
+  expect:
+    status: 400
+    json=@msg: 实际退房日期需早于原退房日期（如需全额退房请使用取消订单）
+- url: /api/orders/:id/refund
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oP
+    json@actual_check_out_date: 2030-08-31
+  expect:
+    status: 400
+    json=@msg: 实际退房日期不能早于入住日期
+- url: /api/orders/:id/refund
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 99999
+    json@actual_check_out_date: 2030-09-04
+  expect:
+    status: 400
+    json=@msg: 订单不存在
+- url: /api/refunds
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@length@data: 3
+    json=@data.0.type: partial
+    json=@data.0.refund_amount: 330
+    json=@data.1.type: full
+    json=@data.2.type: diff
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 5
+    json@guest_name: 预览客
+    json@check_in_date: 2030-10-01
+    json@check_out_date: 2030-10-11
+    json@amount: 1000
+  expect:
+    status: 200
+    json=@data.order_no: HT20301001001
+  action:
+    json@data.id: senv@oV
+- url: /api/refunds/preview
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@order_id: genv@oV
+    query@actual_check_out_date: 2030-10-04
+  expect:
+    status: 200
+    json=@data.refundAmount: 700
+    json=@data.actualNights: 3
+    json=@data.originalNights: 10
+- url: /api/orders/:id
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oV
+  expect:
+    status: 200
+    json=@data.check_out_date: 2030-10-11
+    json=@data.status: booked

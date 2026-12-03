@@ -1,0 +1,65 @@
+-- 功能：POST /api/staff/auth/login 门店账号登录（免鉴权，jwt whitelist）
+-- middlewares=audit
+--       校验 argon2id 密码 → 签发 JWT，claims.user 携带 store_id（tenant 中间件据此注入）
+-- request=[
+--   {"name": "json@phone", "type": "string", "required": true},
+--   {"name": "json@password", "type": "string", "required": true}
+-- ]
+-- description=门店账号登录；手机号全局唯一，直接定位所属门店
+-- tags=staff
+
+local common = require("common").bind(ctx, json)
+local arg = common.arg
+
+local phone = arg("phone")
+local password = arg("password")
+if phone == nil or phone == "" or password == nil or password == "" then
+    ctx.json(400, {msg = "手机号和密码必填"})
+    return
+end
+
+local res = state.orm().table({"staff"}).where({phone = phone}).first({}).exec("base")
+if res.err ~= nil or next(res.res) == nil then
+    ctx.json(400, {msg = "账号或密码错误"})
+    return
+end
+local staff = res.res[1] or res.res
+
+if not state.password_check(password, staff.password_hash) then
+    ctx.json(400, {msg = "账号或密码错误"})
+    return
+end
+
+-- 门店须为启用状态
+local storeRes = state.orm().table({"stores"}).where({id = staff.store_id}).first({}).exec("base")
+if storeRes.err ~= nil or next(storeRes.res) == nil then
+    ctx.json(400, {msg = "所属门店不存在"})
+    return
+end
+local store = storeRes.res[1] or storeRes.res
+if store.status ~= "active" then
+    ctx.json(403, {msg = "门店已停用，请联系平台"})
+    return
+end
+
+local tokenData, err = ctx.middleware("jwt", "token", {
+    user = {
+        id = staff.id,
+        sub = staff.id,                 -- audit 中间件从 claims.user.sub 提取操作者 uid
+        nickname = staff.nickname,
+        role = staff.role,
+        store_id = staff.store_id,      -- ★ 租户身份：tenant 中间件读取此字段
+        store_name = store.name
+    }
+})
+if err ~= nil or tokenData == nil then
+    ctx.json(400, {msg = "登录失败，请重试"})
+    return
+end
+ctx.json(200, {
+    msg = "登录成功",
+    accessToken = tokenData.token,
+    refreshToken = tokenData.refreshToken,
+    staff = {id = staff.id, nickname = staff.nickname, role = staff.role, phone = staff.phone},
+    store = {id = store.id, name = store.name, code = store.code}
+})

@@ -1,0 +1,217 @@
+# 功能：入住认证全链路：签发/刷新链接（旧链接失效）→ 顾客免登录摘要/提交（multipart 照片）/照片查看 →
+#       管理员详情/照片/审核 → 已通过锁定重提交 → B 店隔离
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 1
+    json@guest_name: 认证测试客
+    json@check_in_date: 2030-04-01
+    json@check_out_date: 2030-04-03
+    json@amount: 776
+  expect:
+    status: 200
+    json=@msg: 订单创建成功
+  action:
+    json@data.id: senv@ver_order
+
+# 未签发链接时：详情为空、审核 404
+- url: /api/orders/:id/verification
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@ver_order
+  expect:
+    status: 200
+
+- url: /api/orders/:id/verification/review
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@ver_order
+    json@status: approved
+  expect:
+    status: 404
+    json=@msg: 该订单尚未签发认证链接
+
+# 签发两次：刷新 token，旧链接即刻失效
+- url: /api/orders/:id/verification/link
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@ver_order
+    json@expire_hours: 48
+  expect:
+    status: 200
+    json=@msg: 签发成功
+  action:
+    json@data.link_token: senv@ver_token_old
+
+- url: /api/orders/:id/verification/link
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@ver_order
+  expect:
+    status: 200
+    json=@msg: 签发成功
+    json=@data.review_status: pending
+  action:
+    json@data.link_token: senv@ver_token
+
+# 顾客：旧 token 失效、新 token 可用摘要、坏 token 404
+- url: /api/verify/link
+  method: get
+  args:
+    query@token: genv@ver_token_old
+  expect:
+    status: 404
+
+- url: /api/verify/link
+  method: get
+  args:
+    query@token: genv@ver_token
+  expect:
+    status: 200
+    json=@data.order_no: HT20300401001
+    json=@data.guest_name: 认证测试客
+    json=@data.check_in_date: 2030-04-01
+    json=@data.submitted: false
+
+- url: /api/verify/link
+  method: get
+  args:
+    query@token: not-a-real-token
+  expect:
+    status: 404
+
+# 顾客提交：非图片 400、正常 multipart 提交 200
+# 注：框架当前对"声明的 file 参数缺失"会 Go panic→500，缺失校验暂由前端承担（见反馈）
+- url: /api/verify/link
+  method: post
+  args:
+    form@token: genv@ver_token
+    form@guest_name: 李顾客
+    form@id_card_no: "450103199001011234"
+    file@id_front: ./tests/data/idcard/fake.txt
+    file@id_back: ./tests/data/idcard/back.jpg
+  expect:
+    status: 400
+    json=@msg: 身份证人像面仅支持 jpg/png/webp 图片
+
+- url: /api/verify/link
+  method: post
+  args:
+    form@token: genv@ver_token
+    form@guest_name: 李顾客
+    form@phone: "13900001111"
+    form@id_card_no: "450103199001011234"
+    file@id_front: ./tests/data/idcard/front.jpg
+    file@id_back: ./tests/data/idcard/back.jpg
+  expect:
+    status: 200
+    json=@msg: 提交成功，请等待前台确认
+    json=@data.review_status: pending
+
+# 提交后：摘要回显、顾客照片可读、坏参数 404
+- url: /api/verify/link
+  method: get
+  args:
+    query@token: genv@ver_token
+  expect:
+    status: 200
+    json=@data.submitted: true
+    json=@data.guest.name: 李顾客
+    json=@data.guest.id_card_no: "450103199001011234"
+    json=@data.guest.has_front: true
+    json=@data.guest.has_back: true
+    json=@data.review_status: pending
+
+- url: /api/verify/link/photo
+  method: get
+  args:
+    query@token: genv@ver_token
+    query@side: front
+  expect:
+    status: 200
+
+- url: /api/verify/link/photo
+  method: get
+  args:
+    query@token: genv@ver_token
+    query@side: back
+  expect:
+    status: 200
+
+- url: /api/verify/link/photo
+  method: get
+  args:
+    query@token: not-a-real-token
+    query@side: front
+  expect:
+    status: 404
+
+# 管理员：详情、照片、审核通过
+- url: /api/orders/:id/verification
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@ver_order
+  expect:
+    status: 200
+    json=@data.guest_name: 李顾客
+    json=@data.id_card_no: "450103199001011234"
+    json=@data.has_front: true
+    json=@data.has_back: true
+    json=@data.review_status: pending
+
+- url: /api/orders/:id/verification/photo
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@ver_order
+    query@side: front
+  expect:
+    status: 200
+
+- url: /api/orders/:id/verification/review
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@ver_order
+    json@status: approved
+    json@comment: 信息与照片一致
+  expect:
+    status: 200
+    json=@msg: 认证已通过
+
+# 已通过后顾客再提交 → 锁定 400
+- url: /api/verify/link
+  method: post
+  args:
+    form@token: genv@ver_token
+    form@guest_name: 李顾客
+    form@id_card_no: "450103199001011234"
+    file@id_front: ./tests/data/idcard/front.jpg
+    file@id_back: ./tests/data/idcard/back.jpg
+  expect:
+    status: 400
+    json=@msg: 认证已通过，无需重复提交
+
+# B 店隔离：B 店管理员看不到 A 店订单的认证详情/照片
+- url: /api/orders/:id/verification
+  method: get
+  args:
+    header@storeapp: genv@user_token_b
+    uri@id: genv@ver_order
+  expect:
+    status: 404
+
+- url: /api/orders/:id/verification/photo
+  method: get
+  args:
+    header@storeapp: genv@user_token_b
+    uri@id: genv@ver_order
+    query@side: front
+  expect:
+    status: 404

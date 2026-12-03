@@ -1,0 +1,175 @@
+# 功能：换房编排用例：同房换床不动房态、跨房置脏、差价退款、缺目标床位 400、目标房间/床位冲突 400
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 15
+    json@bed_name: 床位D
+    json@guest_name: 换房客
+    json@check_in_date: 2030-03-01
+    json@check_out_date: 2030-03-02
+    json@amount: 65
+  expect:
+    status: 200
+    json=@msg: 订单创建成功
+    json=@data.order_no: HT20300301001
+  action:
+    json@data.id: senv@oCR
+- url: /api/rooms/:id
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 15
+    json@base_status: clean
+  expect:
+    status: 200
+    json=@data.base_status: clean
+- url: /api/orders/:id/change-room
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oCR
+    json@room_id: 15
+    json@room_type_name: 青旅四人间
+    json@check_out_date: 2030-03-02
+    json@total_diff: 0
+    json@bed_name: 床位C
+  expect:
+    status: 200
+    json=@msg: 换房成功
+    json=@data.order.room_id: 15
+    json=@data.order.bed_name: 床位C
+    json=@data.order.check_out_date: 2030-03-02
+- url: /api/rooms
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@data.14.base_status: clean
+- url: /api/orders/:id/change-room
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oCR
+    json@room_id: 18
+    json@room_type_name: 青旅六人间
+    json@check_out_date: 2030-03-03
+    json@total_diff: -20
+    json@bed_name: 床位B
+  expect:
+    status: 200
+    json=@msg: 换房成功
+    json=@data.order.room_id: 18
+    json=@data.order.bed_name: 床位B
+    json=@data.order.check_out_date: 2030-03-03
+    json=@data.refund.type: diff
+    json=@data.refund.refund_amount: 20
+    json=@data.refund.reason: 换房降级：HT20300301001换至青旅六人间，退差价¥20.00
+- url: /api/rooms
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@data.14.base_status: dirty
+- url: /api/orders/:id/change-room
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oCR
+    json@room_id: 15
+    json@room_type_name: 青旅四人间
+    json@check_out_date: 2030-03-03
+    json@total_diff: 0
+  expect:
+    status: 400
+    json=@msg: 床位订单换房需指定目标床位
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 2
+    json@guest_name: 整房客
+    json@check_in_date: 2030-07-01
+    json@check_out_date: 2030-07-03
+    json@amount: 736
+  expect:
+    status: 200
+    json=@data.order_no: HT20300701001
+  action:
+    json@data.id: senv@o102
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 1
+    json@guest_name: 长住客
+    json@check_in_date: 2030-07-02
+    json@check_out_date: 2030-07-05
+    json@amount: 800
+  expect:
+    status: 200
+    json=@data.order_no: HT20300702001
+  action:
+    json@data.id: senv@o101b
+- url: /api/orders/:id/change-room
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@o102
+    json@room_id: 3
+    json@room_type_name: 商务房
+    json@check_out_date: 2030-07-03
+    json@total_diff: 0
+  expect:
+    status: 200
+    json=@msg: 换房成功
+    json=@data.order.room_id: 3
+- url: /api/rooms
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@data.1.base_status: clean
+- url: /api/orders/:id/change-room
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@o102
+    json@room_id: 1
+    json@room_type_name: 大床房
+    json@check_out_date: 2030-07-03
+    json@total_diff: 0
+  expect:
+    status: 400
+    json=@msg: 目标房间在所选时段已被预订
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 18
+    json@bed_name: 床位C
+    json@guest_name: 占床客
+    json@check_in_date: 2030-03-01
+    json@check_out_date: 2030-03-02
+    json@amount: 55
+  expect:
+    status: 200
+    json=@data.order_no: HT20300301002
+  action:
+    json@data.id: senv@o306c
+- url: /api/orders/:id/change-room
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oCR
+    json@room_id: 18
+    json@room_type_name: 青旅六人间
+    json@check_out_date: 2030-03-03
+    json@total_diff: 0
+    json@bed_name: 床位C
+  expect:
+    status: 400
+    json=@msg: 床位 床位C 在该时段已被预订

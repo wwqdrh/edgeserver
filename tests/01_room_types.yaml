@@ -1,0 +1,79 @@
+# 功能：房型模块用例：种子列表断言、创建/更新/删除、名称重复与房间引用 400
+- url: /api/room-types
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@msg: 查询成功
+    json=@length@data: 7
+    json=@data.0.name: 大床房
+    json=@data.0.price: 388
+    json=@data.4.name: 家庭房
+    json=@data.5.name: 青旅四人间
+    json=@data.5.price: 65
+    json=@data.5.capacity: 4
+    json=@data.6.name: 青旅六人间
+    json=@data.6.price: 55
+    json=@data.6.capacity: 6
+- url: /api/room-types
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@name: 大床房
+    json@price: 300
+    json@capacity: 2
+  expect:
+    status: 400
+    json=@msg: 房型名称已存在
+- url: /api/room-types
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@name: 测试套房
+    json@price: 111
+    json@capacity: 3
+    json@description: 测试用房型
+  expect:
+    status: 200
+    json=@msg: 房型创建成功
+    json=@data.name: 测试套房
+  action:
+    json@data.id: senv@rt_x_id
+- url: /api/room-types/:id
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@rt_x_id
+    json@price: 112
+    json@description: 测试用房型改
+  expect:
+    status: 200
+    json=@msg: 房型更新成功
+    json=@data.price: 112
+    json=@data.description: 测试用房型改
+- url: /api/room-types/:id
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@rt_x_id
+    json@name: 大床房
+  expect:
+    status: 400
+    json=@msg: 房型名称已存在
+- url: /api/room-types/:id
+  method: delete
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 1
+  expect:
+    status: 400
+    json=@msg: 该房型下仍有房间，无法删除
+- url: /api/room-types/:id
+  method: delete
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@rt_x_id
+  expect:
+    status: 200
+    json=@msg: 房型删除成功

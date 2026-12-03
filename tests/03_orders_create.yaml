@@ -1,0 +1,150 @@
+# 功能：订单创建用例：整房+冲突 400、床位同床冲突 400+异床成功、列表/详情/编辑、房间删除联动
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 1
+    json@guest_name: 陈默
+    json@phone: "13800000001"
+    json@check_in_date: 2030-01-01
+    json@check_out_date: 2030-01-03
+    json@amount: 776
+    json@deposit: 100
+  expect:
+    status: 200
+    json=@msg: 订单创建成功
+    json=@data.order_no: HT20300101001
+    json=@data.unit: room
+    json=@data.status: booked
+  action:
+    json@data.id: senv@o101
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 1
+    json@guest_name: 冲突客
+    json@check_in_date: 2030-01-02
+    json@check_out_date: 2030-01-04
+    json@amount: 776
+  expect:
+    status: 400
+    json=@msg: 该房间在所选时段已被预订
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 15
+    json@bed_name: 床位A
+    json@guest_name: 阿一
+    json@check_in_date: 2030-02-01
+    json@check_out_date: 2030-02-03
+    json@amount: 130
+  expect:
+    status: 200
+    json=@msg: 订单创建成功
+    json=@data.order_no: HT20300201001
+    json=@data.unit: bed
+    json=@data.bed_name: 床位A
+    json=@data.amount: 130
+  action:
+    json@data.id: senv@oA
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 15
+    json@bed_name: 床位A
+    json@guest_name: 冲突床
+    json@check_in_date: 2030-02-02
+    json@check_out_date: 2030-02-04
+    json@amount: 130
+  expect:
+    status: 400
+    json=@msg: 床位 床位A 在该时段已被预订
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 15
+    json@bed_name: 床位B
+    json@guest_name: 阿二
+    json@check_in_date: 2030-02-01
+    json@check_out_date: 2030-02-03
+    json@amount: 130
+  expect:
+    status: 200
+    json=@msg: 订单创建成功
+    json=@data.order_no: HT20300201002
+  action:
+    json@data.id: senv@oB
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 18
+    json@bed_name: 床位A
+    json@guest_name: 阿三
+    json@check_in_date: 2030-02-01
+    json@check_out_date: 2030-02-03
+    json@amount: 110
+  expect:
+    status: 200
+    json=@msg: 订单创建成功
+    json=@data.order_no: HT20300201003
+  action:
+    json@data.id: senv@o306a
+- url: /api/orders
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@length@data: 4
+- url: /api/orders/:id
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@o101
+  expect:
+    status: 200
+    json=@msg: 查询成功
+    json=@data.guest_name: 陈默
+    json=@data.phone: "13800000001"
+    json=@data.room_id: 1
+- url: /api/orders/:id
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 99999
+  expect:
+    status: 400
+    json=@msg: 订单不存在
+- url: /api/orders/:id
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@o101
+    json@guest_name: 李白
+    json@phone: "13900000002"
+  expect:
+    status: 200
+    json=@msg: 订单更新成功
+    json=@data.guest_name: 李白
+    json=@data.phone: "13900000002"
+- url: /api/rooms/:id
+  method: delete
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@extra_room_id
+  expect:
+    status: 200
+    json=@msg: 房间删除成功
+- url: /api/rooms/:id
+  method: delete
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 1
+  expect:
+    status: 400
+    json=@msg: 该房间存在未完成订单，无法删除

@@ -1,0 +1,100 @@
+# 功能：统计分析用例：dashboard 结构与床位双口径、income-trend 长度、source-distribution 总量与区间、order-summary 双口径退款扣减
+- url: /api/analytics/dashboard
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@data.stats.todayCheckIn: 0
+    json=@data.stats.todayCheckOut: 0
+    json=@data.stats.beds.total: 10
+    json=@data.stats.beds.occupied: 0
+    json=@data.stats.beds.free: 10
+    json=@data.stats.beds.occupancyRate: 0
+    json=@data.stats.todayIncome: 0
+    json=@data.stats.incomeRate: 0
+    json=@length@data.rooms: 18
+    json=@length@data.schedule: 0
+    json=@data.rooms.14.room_number: "303"
+    json=@data.rooms.14.room_type_name: 青旅四人间
+    json=@data.rooms.14.beds.0.name: 床位A
+- url: /api/analytics/income-trend
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@days: 7
+  expect:
+    status: 200
+    json=@length@data: 7
+    json=@data.0.income: 0
+    json=@data.3.orders: 0
+    json=@data.6.income: 0
+- url: /api/analytics/source-distribution
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@length@data: 1
+    json=@data.0.key: walk_in
+    json=@data.0.label: 门店
+    json=@data.0.count: 10
+    json=@data.0.amount: 4297
+- url: /api/analytics/source-distribution
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@start: 2030-07-01
+    query@end: 2030-07-31
+  expect:
+    status: 200
+    json=@length@data: 1
+    json=@data.0.count: 2
+    json=@data.0.amount: 1536
+- url: /api/analytics/order-summary
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@data.totalOrders: 11
+    json=@data.netIncome: 3947
+    json=@data.totalRefund: 1150
+    json=@data.avgAmount: 430
+    json=@data.occupancyNights: 29
+- url: /api/analytics/order-summary
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@start: 2030-01-01
+    query@end: 2030-12-31
+  expect:
+    status: 200
+    json=@data.totalOrders: 11
+    json=@data.netIncome: 4297
+    json=@data.totalRefund: 0
+- url: /api/orders
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@status: booked
+  expect:
+    status: 200
+    json=@length@data: 5
+- url: /api/orders
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@keyword: 李白
+  expect:
+    status: 200
+    json=@length@data: 1
+    json=@data.0.guest_name: 李白
+- url: /api/orders
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@room_id: 18
+  expect:
+    status: 200
+    json=@length@data: 4

@@ -1,0 +1,163 @@
+# 功能：三端数据流转用例（账号密码版）：扩展用门店账号登录 → 带 storeapp 头批量上报房态 →
+#       app 按日期范围拉取日历 → 租户隔离 → 未登录/伪造凭证 401 → 废弃端点 404
+# 注：配对码/设备凭证方案已废弃（迁移 v8 删 pair_codes；deviceauth 中间件已下线）。
+#     扩展与 app 走同一 JWT 鉴权：POST /api/staff/auth/login → storeapp: <accessToken>。
+
+# ---------- 门店 A：登录 → 上报 ----------
+
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000001"
+    json@password: "store123456"
+  expect:
+    status: 200
+    json=@msg: 登录成功
+    json=@store.name: 演示门店
+  action:
+    json@accessToken: senv@mt_token_a
+
+# 账号密码错误 → 400
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000001"
+    json@password: "wrong-password"
+  expect:
+    status: 400
+    json=@msg: 账号或密码错误
+
+# 批量上报：1 房型 × 2 日房量（含三元组 raw 与开关房）× 1 产品 × 2 日价格
+- url: /api/ext/rooms/sync
+  method: post
+  args:
+    header@storeapp: genv@mt_token_a
+    json@rooms: '[{"name":"Sonic 测试大床房","fullName":"Sonic 测试大床房（全量名）","extRoomId":"101-1","daily":[{"date":"2026-01-01","raw":"2/0/5","open":true},{"date":"2026-01-02","raw":"3/0/1"}],"goods":[{"goodsId":"900001","name":"Sonic 测试大床房-不含早-免费取消","tags":["礼","EBK直连"],"priceType":"底价","daily":[{"date":"2026-01-01","price":"216.48"},{"date":"2026-01-02","price":"110.88"}]}]}]'
+  expect:
+    status: 200
+    json=@stat.rooms: 1
+    json=@stat.daily: 2
+    json=@stat.prices: 2
+
+# 幂等：同数据重复上报 → 覆盖更新不新增
+- url: /api/ext/rooms/sync
+  method: post
+  args:
+    header@storeapp: genv@mt_token_a
+    json@rooms: '[{"name":"Sonic 测试大床房","fullName":"Sonic 测试大床房（全量名）","extRoomId":"101-1","daily":[{"date":"2026-01-01","raw":"4/0/3","open":true}],"goods":[{"goodsId":"900001","daily":[{"date":"2026-01-01","price":"199.99"}]}]}]'
+  expect:
+    status: 200
+    json=@stat.rooms: 1
+    json=@stat.applied: 1
+
+# 以美团为准覆盖系统房型：同步后自动 upsert（source=meituan），本地种子房型归档
+- url: /api/room-types
+  args:
+    header@storeapp: genv@mt_token_a
+  expect:
+    status: 200
+    json=@data.#(name=="Sonic 测试大床房").source: meituan
+    json=@data.#(name=="Sonic 测试大床房").archived: 0
+    json=@data.#(name=="大床房").archived: 0      # 手工本地房型不受同步影响（归档只动美团来源）
+
+# 未登录（无凭证）上报 → 401
+- url: /api/ext/rooms/sync
+  method: post
+  args:
+    json@rooms: '[{"name":"黑户房型"}]'
+  expect:
+    status: 401
+
+# 伪造 token 上报 → 401
+- url: /api/ext/rooms/sync
+  method: post
+  args:
+    header@storeapp: "fake.token.value"
+    json@rooms: '[{"name":"黑户房型"}]'
+  expect:
+    status: 401
+
+# ---------- app 端拉取（门店 A） ----------
+
+- url: /api/app/mt/rooms
+  args:
+    header@storeapp: genv@mt_token_a
+    query@from: "2026-01-01"
+    query@to: "2026-01-02"
+  expect:
+    status: 200
+    json@length@rooms: 1
+    json=@rooms.0.name: Sonic 测试大床房
+    json=@rooms.0.fullName: Sonic 测试大床房（全量名）
+    json=@rooms.0.daily.0.remain: 4            # 三元组 4/0/3 → 剩余4/剩余预留0/已售3
+    json=@rooms.0.daily.0.reserve: 0
+    json=@rooms.0.daily.0.sold: 3
+    json=@rooms.0.daily.0.raw: 4/0/3
+    json=@rooms.0.daily.0.open: 1
+    json=@rooms.0.daily.1.remain: 3            # 第一次上报的 2026-01-02（3/0/1）仍在
+    json=@rooms.0.daily.1.reserve: 0
+    json=@rooms.0.daily.1.sold: 1
+    json=@rooms.0.daily.1.raw: 3/0/1
+    json=@rooms.0.goods.0.goodsId: "900001"
+    json=@rooms.0.goods.0.daily.0.price: "199.99" # 金额字符串化（货币 API 惯例），断言用字符串
+    json=@rooms.0.goods.0.daily.1.price: "110.88"
+
+# 日期范围过滤：范围外无数据
+- url: /api/app/mt/rooms
+  args:
+    header@storeapp: genv@mt_token_a
+    query@from: "2025-01-01"
+    query@to: "2025-01-07"
+  expect:
+    status: 200
+    json=@rooms.0.daily: []
+
+# ---------- 门店 B：隔离验证 ----------
+
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000002"
+    json@password: "store123456"
+  expect:
+    status: 200
+  action:
+    json@accessToken: senv@mt_token_b
+
+- url: /api/ext/rooms/sync
+  method: post
+  args:
+    header@storeapp: genv@mt_token_b
+    json@rooms: '[{"name":"B店测试房型","daily":[{"date":"2026-01-01","raw":"1/0/2"}]}]'
+  expect:
+    status: 200
+    json=@stat.rooms: 1
+
+# 门店 A 拉取：只看到本店数据，B 店房型不串店
+- url: /api/app/mt/rooms
+  args:
+    header@storeapp: genv@mt_token_a
+    query@from: "2026-01-01"
+    query@to: "2026-01-02"
+  expect:
+    status: 200
+    json@length@rooms: 1
+    json=@rooms.0.name: Sonic 测试大床房
+
+# 门店 B 拉取：只看到自己的
+- url: /api/app/mt/rooms
+  args:
+    header@storeapp: genv@mt_token_b
+    query@from: "2026-01-01"
+    query@to: "2026-01-02"
+  expect:
+    status: 200
+    json@length@rooms: 1
+    json=@rooms.0.name: B店测试房型
+    json=@rooms.0.goods: []
+
+# ---------- 已废弃端点说明 ----------
+# 配对码生成/兑换（/api/ext/pair、/api/app/mt/pair-code）与设备管理
+# （/api/app/mt/devices、/api/app/mt/devices/:id/revoke）的 lua 文件已删除。
+# 这些路径现在会落框架静态 fallback 返回 200 HTML（未匹配路径的统一行为，
+# 无法用状态码断言端点已删除），故不设用例；业务上扩展已改走账号密码登录。

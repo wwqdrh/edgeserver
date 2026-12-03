@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<!-- server/static/index.html — 顾客入住认证页（服务端 edge 托管，免登录）
+     短链模式：/v/<token>（SPA fallback 把未匹配路径都引到本页），同时兼容 ?token= 长链形式
+     流程：查看订单摘要 → 填写入住人信息 → 拍摄/上传身份证人像面+国徽面 → 提交等待前台确认
+     已通过（approved）锁定只读；驳回后可修改重新提交。
+     页面仅依赖同源公开接口（/api/verify/link*），无构建步骤，html 自动 no-cache 发版即生效 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>入住认证</title>
+<style>
+  :root { --primary: #1a56db; --primary-container: #d8e2ff; --surface: #f5f2f7; --card: #fff; --danger: #c0392b; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif; }
+  .verify-page { min-height: 100vh; background: var(--surface); padding: 20px 16px 40px; max-width: 480px; margin: 0 auto; }
+  .v-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .v-logo { width: 44px; height: 44px; border-radius: 14px; background: var(--primary-container); color: var(--primary); display: grid; place-items: center; }
+  .v-head h1 { font-size: 20px; }
+  .v-head p { margin-top: 2px; font-size: 12px; opacity: .6; }
+
+  .v-state { text-align: center; padding: 60px 20px; }
+  .v-state h2 { margin: 12px 0 6px; font-size: 18px; }
+  .v-state p { opacity: .65; font-size: 14px; }
+  .state-icon { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; font-size: 24px; background: #fde8e8; color: var(--danger); }
+  .state-icon.ok { background: #e3f6e8; color: #1e7d3c; }
+  .spinner { display: inline-block; width: 28px; height: 28px; border: 3px solid rgba(0,0,0,.12); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .v-card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .v-card-title { font-size: 13px; font-weight: 600; opacity: .65; margin-bottom: 10px; }
+  .kv { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; }
+  .kv span { opacity: .6; }
+  .kv b { font-weight: 600; }
+
+  .v-banner { border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 600; margin-bottom: 14px; display: flex; flex-direction: column; gap: 2px; }
+  .v-banner.ok { background: #e3f6e8; color: #1e7d3c; }
+  .v-banner.warn { background: #fff4df; color: #9a6b00; }
+  .v-banner.danger { background: #fde8e8; color: var(--danger); }
+  .v-banner small { font-weight: 400; opacity: .8; }
+
+  .v-field { display: block; margin-bottom: 12px; }
+  .v-field > span { display: block; font-size: 12px; opacity: .65; margin-bottom: 4px; }
+  .v-field i { color: var(--danger); font-style: normal; }
+  .v-field input { width: 100%; padding: 12px 14px; border: 1px solid rgba(0,0,0,.14); border-radius: 12px; font-size: 15px; background: #fff; outline: none; font-family: inherit; }
+  .v-field input:focus { border-color: var(--primary); }
+
+  .id-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 4px; }
+  .id-grid.readonly { opacity: .92; }
+  /* file input 视觉隐藏（不能 display:none：Safari 中 label 不转发点击） */
+  .id-slot input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .id-slot { position: relative; aspect-ratio: 16/10; border-radius: 12px; overflow: hidden; border: 1.5px dashed rgba(0,0,0,.22); background: #fafafa; display: grid; place-items: center; cursor: pointer; }
+  .id-slot img { width: 100%; height: 100%; object-fit: cover; }
+  .id-empty { text-align: center; opacity: .55; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .id-empty b { font-size: 13px; }
+  .id-slot em { position: absolute; right: 6px; bottom: 6px; font-style: normal; font-size: 11px; background: rgba(0,0,0,.55); color: #fff; border-radius: 8px; padding: 2px 8px; }
+
+  .v-submit { width: 100%; margin-top: 12px; padding: 14px; border: none; border-radius: 14px; font-size: 15px; font-weight: 600; background: var(--primary); color: #fff; cursor: pointer; font-family: inherit; }
+  .v-submit:disabled { opacity: .55; }
+  .v-hint { font-size: 12px; opacity: .55; text-align: center; margin-top: 10px; }
+  .v-footer { text-align: center; font-size: 12px; opacity: .45; margin-top: 8px; }
+
+  /* toast */
+  #toast { position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%) translateY(20px); max-width: 86vw; background: rgba(20,20,30,.88); color: #fff; font-size: 14px; padding: 10px 18px; border-radius: 12px; opacity: 0; pointer-events: none; transition: .25s; z-index: 99; white-space: pre-line; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.err { background: rgba(160,40,30,.92); }
+</style>
+</head>
+<body>
+<div class="verify-page">
+  <header class="v-head">
+    <div class="v-logo">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20v-9l9-6 9 6v9"/><path d="M3 20h18"/><path d="M9 20v-5h6v5"/></svg>
+    </div>
+    <div>
+      <h1>入住认证</h1>
+      <p>安全上传 · 仅前台可见</p>
+    </div>
+  </header>
+
+  <!-- 加载中 -->
+  <div id="st-loading" class="v-state" hidden>
+    <span class="spinner"></span>
+    <p>正在加载订单信息…</p>
+  </div>
+
+  <!-- 链接无效 -->
+  <div id="st-invalid" class="v-state" hidden>
+    <div class="state-icon">!</div>
+    <h2>链接无效</h2>
+    <p>认证链接不存在或已被更新，请联系酒店前台重新获取。</p>
+  </div>
+
+  <!-- 链接过期 -->
+  <div id="st-expired" class="v-state" hidden>
+    <div class="state-icon">⏱</div>
+    <h2>链接已过期</h2>
+    <p>认证链接超过有效期，请联系酒店前台重新获取。</p>
+  </div>
+
+  <!-- 已完成认证（管理员审核通过后的唯一视图） -->
+  <div id="st-done" class="v-state" hidden>
+    <div class="state-icon ok">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+    </div>
+    <h2>已完成认证</h2>
+    <p id="done-order"></p>
+  </div>
+
+  <!-- 主体 -->
+  <div id="st-ready" hidden>
+    <section class="v-card">
+      <div class="v-card-title">订单信息</div>
+      <div class="kv"><span>订单号</span><b id="s-order-no"></b></div>
+      <div class="kv"><span>房间</span><b id="s-room"></b></div>
+      <div class="kv"><span>入住人</span><b id="s-guest"></b></div>
+      <div class="kv"><span>入住日期</span><b id="s-checkin"></b></div>
+      <div class="kv"><span>离店日期</span><b id="s-checkout"></b></div>
+    </section>
+
+    <div id="review-banner" class="v-banner" hidden></div>
+
+    <section class="v-card">
+      <div class="v-card-title">入住人信息</div>
+
+      <!-- 表单（未锁定） -->
+      <div id="form-area">
+        <label class="v-field"><span>姓名 <i>*</i></span>
+          <input id="f-name" type="text" placeholder="与身份证一致" autocomplete="name">
+        </label>
+        <label class="v-field"><span>手机号</span>
+          <input id="f-phone" type="tel" placeholder="用于联系" autocomplete="tel">
+        </label>
+        <label class="v-field"><span>身份证号 <i>*</i></span>
+          <input id="f-idcard" type="text" placeholder="18 位身份证号码" autocomplete="off">
+        </label>
+
+        <div class="id-grid">
+          <label class="id-slot" id="slot-front">
+            <input type="file" id="f-front" accept="image/jpeg,image/png,image/webp" capture="environment">
+            <img id="p-front" alt="人像面" hidden>
+            <div id="e-front" class="id-empty">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              <b>人像面</b><small>点击拍摄/上传</small>
+            </div>
+            <em id="r-front" hidden>重新拍摄</em>
+          </label>
+          <label class="id-slot" id="slot-back">
+            <input type="file" id="f-back" accept="image/jpeg,image/png,image/webp" capture="environment">
+            <img id="p-back" alt="国徽面" hidden>
+            <div id="e-back" class="id-empty">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              <b>国徽面</b><small>点击拍摄/上传</small>
+            </div>
+            <em id="r-back" hidden>重新拍摄</em>
+          </label>
+        </div>
+
+        <button id="btn-submit" class="v-submit">提交认证</button>
+        <p class="v-hint">照片仅用于入住登记核验，酒店前台可查看，请确保信息清晰完整</p>
+      </div>
+
+      <!-- 已通过：只读回显 -->
+      <div id="locked-area" hidden>
+        <div class="kv"><span>姓名</span><b id="l-name"></b></div>
+        <div class="kv"><span>手机号</span><b id="l-phone"></b></div>
+        <div class="kv"><span>身份证号</span><b id="l-idcard"></b></div>
+        <div class="id-grid readonly">
+          <div class="id-slot"><img id="lp-front" alt="人像面" hidden><div id="le-front" class="id-empty" hidden><b>人像面</b><small>未上传</small></div></div>
+          <div class="id-slot"><img id="lp-back" alt="国徽面" hidden><div id="le-back" class="id-empty" hidden><b>国徽面</b><small>未上传</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <p class="v-footer" id="footer-order"></p>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // 短链 /v/<token> 优先，兼容长链 ?token=
+  var token = new URLSearchParams(location.search).get('token') || '';
+  if (!token) {
+    var m = location.pathname.match(/\/v\/([0-9a-zA-Z]+)/);
+    if (m) token = m[1];
+  }
+  var summary = null;
+  var frontFile = null, backFile = null;
+  var frontPreviewUrl = '', backPreviewUrl = '';
+  var submitting = false;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- 埋点调试（console 输出，定位"点击无反应"，定位完成后整段移除） ----------
+  function dbg(ev, extra) {
+    var info = {
+      ua: navigator.userAgent,
+      platform: navigator.platform || '',
+      in_iframe: (function () { try { return window.self !== window.top; } catch (e) { return 'cross-origin'; } })(),
+      ts: new Date().toISOString()
+    };
+    if (extra) for (var k in extra) info[k] = extra[k];
+    console.log('[VERIFY-DBG]', ev, JSON.stringify(info));
+  }
+  dbg('page_load');
+  window.addEventListener('error', function (e) {
+    dbg('js_error', { msg: e.message || '', line: e.lineno || 0 });
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    dbg('js_reject', { msg: String(e.reason || '') });
+  });
+  document.addEventListener('securitypolicyviolation', function (e) {
+    dbg('csp_violation', { directive: e.violatedDirective, blocked: e.blockedURI });
+  });
+  // ---------- 埋点结束 ----------
+
+  // ---------- toast ----------
+  var toastTimer = null;
+  function toast(msg, isErr) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.className = isErr ? 'err' : '';
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+
+  function showState(name) {
+    ['loading', 'invalid', 'expired', 'ready', 'done'].forEach(function (s) {
+      $('st-' + s).hidden = (s !== name);
+    });
+  }
+
+  function photoUrl(side) {
+    return '/api/verify/link/photo?token=' + encodeURIComponent(token) + '&side=' + side;
+  }
+
+  function fmtDate(s) { return s || ''; }
+
+  var REVIEW_META = {
+    pending: { label: '待前台确认', tone: 'warn' },
+    approved: { label: '认证已通过', tone: 'ok' },
+    rejected: { label: '已驳回，请修改后重新提交', tone: 'danger' }
+  };
+
+  // ---------- 渲染 ----------
+  // 照片显示策略：img 先隐藏，onload 成功才显示，onerror 回退空态 —— 任何情况下不出现破图图标
+  function wirePhotoImg(side) {
+    var img = $('p-' + side);
+    img.alt = '';
+    img.addEventListener('load', function () {
+      img.hidden = false;
+      $('e-' + side).hidden = true;
+      $('r-' + side).hidden = false;
+    });
+    img.addEventListener('error', function () {
+      img.hidden = true;
+      img.removeAttribute('src');
+      $('e-' + side).hidden = false;
+      $('r-' + side).hidden = true;
+    });
+  }
+  wirePhotoImg('front');
+  wirePhotoImg('back');
+
+  function showPreview(side, blobUrl) {
+    var img = $('p-' + side);
+    img.hidden = true;
+    img.src = blobUrl;           // load/error 事件接管显示切换
+    $('r-' + side).hidden = false;
+  }
+  function showServerPhoto(side) {
+    var img = $('p-' + side);
+    img.hidden = true;
+    img.src = photoUrl(side);    // load/error 事件接管显示切换
+    $('r-' + side).hidden = true;
+  }
+  function hidePhoto(slotPrefix) {
+    var img = $('p-' + slotPrefix);
+    img.hidden = true;
+    img.removeAttribute('src');
+    $('e-' + slotPrefix).hidden = false;
+    $('r-' + slotPrefix).hidden = true;
+  }
+
+  function render() {
+    var g = summary.guest || {};
+    $('s-order-no').textContent = summary.order_no || '';
+    $('s-room').textContent = summary.room_number || '—';
+    $('s-guest').textContent = summary.guest_name || '';
+    $('s-checkin').textContent = fmtDate(summary.check_in_date);
+    $('s-checkout').textContent = fmtDate(summary.check_out_date);
+    $('footer-order').textContent = '遇到问题请联系酒店前台 · ' + (summary.order_no || '');
+
+    var meta = REVIEW_META[summary.review_status];
+    var banner = $('review-banner');
+    if (meta) {
+      banner.hidden = false;
+      banner.className = 'v-banner ' + meta.tone;
+      banner.innerHTML = '';
+      banner.appendChild(document.createTextNode(meta.label));
+      if (summary.review_status === 'rejected' && summary.review_comment) {
+        var small = document.createElement('small');
+        small.textContent = '原因：' + summary.review_comment;
+        banner.appendChild(small);
+      }
+    } else {
+      banner.hidden = true;
+    }
+
+    var locked = summary.review_status === 'approved';
+    $('form-area').hidden = locked;
+    $('locked-area').hidden = !locked;
+
+    if (locked) {
+      $('l-name').textContent = g.name || '';
+      $('l-phone').textContent = g.phone || '—';
+      $('l-idcard').textContent = g.id_card_no || '';
+      [['front', 'lp-front', 'le-front'], ['back', 'lp-back', 'le-back']].forEach(function (it) {
+        var img = $(it[1]), empty = $(it[2]);
+        if (g['has_' + it[0]]) {
+          img.alt = '';
+          img.hidden = true;
+          img.onload = function () { img.hidden = false; empty.hidden = true; };
+          img.onerror = function () { img.hidden = true; img.removeAttribute('src'); empty.hidden = false; };
+          img.src = photoUrl(it[0]);
+        } else {
+          img.hidden = true;
+          img.removeAttribute('src');
+          empty.hidden = false;
+        }
+      });
+    } else {
+      $('f-name').value = g.name || '';
+      $('f-phone').value = g.phone || '';
+      $('f-idcard').value = g.id_card_no || '';
+      if (g.has_front) showServerPhoto('front'); else hidePhoto('front');
+      if (g.has_back) showServerPhoto('back'); else hidePhoto('back');
+      $('btn-submit').textContent = summary.submitted ? '更新并重新提交' : '提交认证';
+    }
+  }
+
+  // ---------- 加载 ----------
+  function load() {
+    showState('loading');
+    fetch('/api/verify/link?token=' + encodeURIComponent(token))
+      .then(function (res) {
+        return res.json().then(function (body) { return { status: res.status, body: body }; });
+      })
+      .then(function (r) {
+        if (r.status !== 200 || !r.body || !r.body.data) {
+          showState(r.status === 410 ? 'expired' : 'invalid');
+          return;
+        }
+        summary = r.body.data;
+        if (summary.review_status === 'approved') {
+          // 管理员已确认：只显示"已完成认证"
+          $('done-order').textContent = summary.order_no ? ('订单号 ' + summary.order_no) : '';
+          showState('done');
+        } else {
+          render();
+          showState('ready');
+        }
+      })
+      .catch(function () { showState('invalid'); });
+  }
+
+  // ---------- 照片选择 ----------
+  function onPick(side, input) {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+      toast('仅支持 jpg / png / webp 图片', true);
+      input.value = '';
+      return;
+    }
+    if (side === 'front') {
+      if (frontPreviewUrl) URL.revokeObjectURL(frontPreviewUrl);
+      frontFile = file;
+      frontPreviewUrl = URL.createObjectURL(file);
+      showPreview('front', frontPreviewUrl);
+    } else {
+      if (backPreviewUrl) URL.revokeObjectURL(backPreviewUrl);
+      backFile = file;
+      backPreviewUrl = URL.createObjectURL(file);
+      showPreview('back', backPreviewUrl);
+    }
+  }
+
+  $('f-front').addEventListener('change', function () { dbg('change', { side: 'front', files: this.files ? this.files.length : 0 }); onPick('front', this); });
+  $('f-back').addEventListener('change', function () { dbg('change', { side: 'back', files: this.files ? this.files.length : 0 }); onPick('back', this); });
+
+  // 点击卡槽打开文件选择：显式触发（Safari 不把点击转发给不可见的 file input）
+  // preventDefault 阻止 label 默认转发，避免与手动 click() 双重弹出
+  function wireSlot(slotId, inputId, side) {
+    var slot = $(slotId), input = $(inputId);
+    // 捕获阶段埋点：即使业务 handler 出错/未挂上也能看到点击本身
+    slot.addEventListener('click', function (e) {
+      dbg('slot_click', { side: side, trusted: e.isTrusted, target_tag: e.target.tagName });
+      window.addEventListener('blur', function onBlur() {
+        dbg('dialog_blur', { side: side, note: 'window 失焦，可能弹出了文件选择框' });
+        window.removeEventListener('blur', onBlur);
+      });
+    }, true);
+    slot.addEventListener('click', function (e) {
+      // input.click() 的合成 click 会从 input 冒泡回卡槽（target=INPUT），
+      // 必须忽略，否则 handler 再次 input.click() 形成递归，Safari 会因此吞掉文件选择框
+      if (e.target === input) { dbg('ignore_bubble', { side: side }); return; }
+      e.preventDefault();
+      dbg('call_click', { side: side, has_input: !!input });
+      try {
+        input.click();
+        dbg('call_click_done', { side: side });
+      } catch (err) {
+        dbg('call_click_error', { side: side, err: String(err) });
+      }
+    });
+  }
+  wireSlot('slot-front', 'f-front', 'front');
+  wireSlot('slot-back', 'f-back', 'back');
+
+  // ---------- 提交 ----------
+  function submit() {
+    if (submitting) return;
+    var name = $('f-name').value.trim();
+    var phone = $('f-phone').value.trim();
+    var idCard = $('f-idcard').value.trim();
+    if (!name) { toast('请填写姓名', true); return; }
+    if (!idCard) { toast('请填写身份证号', true); return; }
+    // 后端 file 参数为必传（缺失会导致 500），每次提交必须同时选择两张照片
+    if (!frontFile) { toast('请上传身份证人像面照片', true); return; }
+    if (!backFile) { toast('请上传身份证国徽面照片', true); return; }
+
+    submitting = true;
+    var btn = $('btn-submit');
+    btn.disabled = true;
+    btn.textContent = '提交中…';
+
+    var fd = new FormData();
+    fd.append('token', token);
+    fd.append('guest_name', name);
+    fd.append('phone', phone);
+    fd.append('id_card_no', idCard);
+    fd.append('id_front', frontFile);
+    fd.append('id_back', backFile);
+
+    fetch('/api/verify/link', { method: 'POST', body: fd })
+      .then(function (res) {
+        return res.json().then(function (body) { return { status: res.status, body: body }; });
+      })
+      .then(function (r) {
+        if (r.status === 200) {
+          toast('提交成功，请等待前台确认');
+          frontFile = backFile = null;
+          load();
+        } else {
+          toast((r.body && r.body.msg) || '提交失败，请重试', true);
+        }
+      })
+      .catch(function () { toast('提交失败，请检查网络后重试', true); })
+      .then(function () {
+        submitting = false;
+        btn.disabled = false;
+        btn.textContent = (summary && summary.submitted) ? '更新并重新提交' : '提交认证';
+      });
+  }
+
+  $('btn-submit').addEventListener('click', submit);
+
+  if (!token) {
+    showState('invalid');
+  } else {
+    load();
+  }
+})();
+</script>
+</body>
+</html>

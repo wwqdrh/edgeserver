@@ -1,0 +1,95 @@
+# 功能：订单状态联动用例：入住/退房/取消联动房间状态；同房两张床位单退一张房间不置脏
+- url: /api/orders/:id/status
+  method: patch
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oA
+    json@status: checked_in
+  expect:
+    status: 200
+    json=@msg: 订单状态更新成功
+    json=@data.status: checked_in
+- url: /api/orders/:id/status
+  method: patch
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oB
+    json@status: checked_in
+  expect:
+    status: 200
+    json=@data.status: checked_in
+- url: /api/orders/:id/status
+  method: patch
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oA
+    json@status: checked_out
+  expect:
+    status: 200
+    json=@data.status: checked_out
+- url: /api/rooms
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@data.14.base_status: clean
+- url: /api/orders/:id/status
+  method: patch
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@oB
+    json@status: checked_out
+  expect:
+    status: 200
+    json=@data.status: checked_out
+- url: /api/rooms
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@data.14.base_status: dirty
+- url: /api/orders/:id/status
+  method: patch
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@o306a
+    json@status: checked_in
+  expect:
+    status: 200
+    json=@data.status: checked_in
+- url: /api/orders/:id/status
+  method: patch
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@o306a
+    json@status: checked_out
+  expect:
+    status: 200
+    json=@data.status: checked_out
+- url: /api/rooms
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@data.17.base_status: dirty
+- url: /api/orders/:id/status
+  method: patch
+  args:
+    header@storeapp: genv@user_token
+    uri@id: 99999
+    json@status: checked_in
+  expect:
+    status: 400
+    json=@msg: 订单不存在
+- url: /api/orders/:id/status
+  method: patch
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@o101
+    json@status: bogus
+  expect:
+    status: 400
+    json=@msg: 无效的订单状态

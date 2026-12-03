@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<!-- server/static/index.html — 站点首页（SPA fallback 目标，双职责）
+     1) 首页 /：渲染营销落地页（明暗主题切换、¥15/月定价、微信二维码联系，不接支付）
+     2) 入口分流：/v/<token> 与 ?token= 认证短链 → 客户端跳转 /static/verify.html（顾客入住认证页本体）
+     认证页本体在 verify.html；本页由 design-demos/landpage/landpage.html 经 build-index.py 发布，no-cache 发版即生效 -->
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+/* 入口分流：/v/<token> 与 ?token= 短链 → 认证页 verify.html；其余（含首页 /）→ 落地页本体 */
+(function(){
+  var m = location.pathname.match(/^\/(?:v|verify)\/([A-Za-z0-9_-]+)/);
+  var token = m ? m[1] : new URLSearchParams(location.search).get('token');
+  if (token) location.replace('/static/verify.html?token=' + encodeURIComponent(token));
+})();
+</script>
+
+<title>Hotel Local · 把房态交给一块屏</title>
+<style>
+:root{
+  --purple:#6750A4; --purple-lt:#b79ddd; --purple-deep:#21005D;
+}
+/* 暗色主题（默认） */
+html[data-theme="dark"]{
+  --bg:#141317; --panel:#1d1b22; --panel2:#232028; --ink:#f2f0f6; --mut:#a8a2b5;
+  --line:rgba(255,255,255,.07); --line-strong:rgba(255,255,255,.12);
+  --blk-in-bg:rgba(103,80,164,.32); --blk-in-tx:#d9ccff; --blk-in-bd:rgba(103,80,164,.5);
+  --blk-mt-bg:rgba(243,183,205,.18); --blk-mt-tx:#f3b7cd; --blk-mt-bd:rgba(243,183,205,.35);
+  --blk-yl-bg:rgba(232,207,144,.16); --blk-yl-tx:#e8cf90; --blk-yl-bd:rgba(232,207,144,.35);
+  --tdcol:rgba(103,80,164,.10);
+  --glow:rgba(103,80,164,.35);
+  --price-bg:#FEF7FF; --price-ink:#1a1820; --price-mut:#6f6a7a; --price-num:#6750A4;
+  --panel-shadow:0 30px 80px rgba(0,0,0,.5);
+  --legend-in:rgba(103,80,164,.5); --legend-free:#3a3546;
+  --flow-bg:rgba(255,255,255,.04); --flow-tx:#cfc8dd;
+  --ring-free:#3a3546;
+}
+/* 亮色主题（dir-2 气质） */
+html[data-theme="light"]{
+  --bg:#ffffff; --panel:#faf8fd; --panel2:#ffffff; --ink:#1a1820; --mut:#6f6a7a;
+  --line:#ece7f2; --line-strong:#e0daeb;
+  --blk-in-bg:#EADDFF; --blk-in-tx:#21005D; --blk-in-bd:#d5c4f0;
+  --blk-mt-bg:#FFD8E4; --blk-mt-tx:#31111D; --blk-mt-bd:#f3b7cd;
+  --blk-yl-bg:#F4E5C0; --blk-yl-tx:#7A5900; --blk-yl-bd:#e2cf9d;
+  --tdcol:#f0eaf8;
+  --glow:rgba(103,80,164,.16);
+  --price-bg:#17161a; --price-ink:#f2f0f6; --price-mut:#a8a2b5; --price-num:#b79ddd;
+  --panel-shadow:0 24px 60px rgba(26,24,32,.10);
+  --legend-in:#c7b5e8; --legend-free:#e7e0ec;
+  --flow-bg:#f4f1f9; --flow-tx:#575168;
+  --ring-free:#e7e0ec;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75;-webkit-font-smoothing:antialiased;transition:background .35s ease,color .35s ease}
+.wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+.hero-anim{animation:rise .8s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+nav{display:flex;justify-content:space-between;align-items:center;padding:24px 0;gap:14px}
+.nav-r{display:flex;align-items:center;gap:12px}
+.brand{font-weight:800;font-size:19px;display:flex;align-items:center;gap:9px}
+.brand i{width:14px;height:14px;border-radius:4px;background:var(--purple);box-shadow:0 0 14px rgba(103,80,164,.55)}
+nav a.cta{background:var(--purple);color:#fff;text-decoration:none;padding:11px 22px;border-radius:999px;font-size:15px;font-weight:600;box-shadow:0 0 24px rgba(103,80,164,.28)}
+nav a.cta:hover{background:#7a62b8}
+/* 主题切换 */
+.tgl{width:44px;height:44px;border-radius:999px;border:1px solid var(--line-strong);background:var(--panel);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .3s,border-color .3s}
+.tgl:hover{border-color:var(--purple)}
+.tgl svg{width:20px;height:20px;display:none}
+html[data-theme="dark"] .tgl .i-sun{display:block}
+html[data-theme="light"] .tgl .i-moon{display:block}
+
+.hero{text-align:center;padding:76px 0 30px}
+.hero h1{font-size:clamp(38px,5.6vw,64px);font-weight:800;letter-spacing:-.01em;line-height:1.25}
+.hero .sub{margin-top:18px;font-size:17px;color:var(--mut)}
+.hero .sub b{color:var(--purple);font-weight:600}
+html[data-theme="dark"] .hero .sub b{color:var(--purple-lt)}
+
+/* 发光甘特 */
+.glow{position:relative;margin:64px auto 0}
+.glow::before{content:"";position:absolute;inset:-40px;background:radial-gradient(ellipse 60% 50% at 50% 40%,var(--glow),transparent 70%);filter:blur(18px);pointer-events:none}
+.panel{position:relative;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:18px 18px 8px;box-shadow:var(--panel-shadow),inset 0 1px 0 rgba(255,255,255,.05)}
+html[data-theme="light"] .panel{box-shadow:var(--panel-shadow)}
+.panel .top{display:flex;justify-content:space-between;align-items:center;padding:0 6px 14px;gap:10px}
+.panel .top b{font-size:14.5px}
+.panel .top span{font-size:12px;color:var(--purple);background:rgba(103,80,164,.14);border:1px solid rgba(103,80,164,.4);padding:4px 12px;border-radius:99px;white-space:nowrap}
+html[data-theme="dark"] .panel .top span{color:#d9ccff;background:rgba(103,80,164,.22)}
+.g-head,.g-row{display:grid;grid-template-columns:110px repeat(7,1fr)}
+.g-head{font-size:12px;color:var(--mut)}
+.g-head div{padding:8px 4px;text-align:center}
+.g-head div:first-child{text-align:left;padding-left:10px}
+.g-head .td{color:var(--purple);font-weight:700}
+html[data-theme="dark"] .g-head .td{color:var(--purple-lt)}
+.g-row{border-top:1px solid var(--line);min-height:44px;align-items:stretch}
+.g-row .room{padding:10px 0 0 10px;font-size:13px;font-weight:600;color:var(--ink);opacity:.85}
+.g-row .room small{display:block;font-size:11px;color:var(--mut);font-weight:400}
+.cell{border-left:1px solid var(--line);position:relative}
+.blk{position:absolute;inset:4px 3px;border-radius:8px;font-size:11.5px;font-weight:600;padding:2px 8px;line-height:1.6;white-space:nowrap;overflow:hidden}
+.blk.in{background:var(--blk-in-bg);color:var(--blk-in-tx);border:1px solid var(--blk-in-bd)}
+.blk.mt{background:var(--blk-mt-bg);color:var(--blk-mt-tx);border:1px solid var(--blk-mt-bd)}
+.blk.yl{background:var(--blk-yl-bg);color:var(--blk-yl-tx);border:1px solid var(--blk-yl-bd)}
+.tdcol{background:var(--tdcol)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;padding:12px 6px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-top:96px}
+.cell-b{grid-column:span 2;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 24px;position:relative;overflow:hidden;transition:background .35s,border-color .35s}
+.cell-b.tall{grid-row:span 2}
+.cell-b.w3{grid-column:span 3}
+.cell-b.w4{grid-column:span 4}
+.cell-b.w6{grid-column:span 6}
+.cell-b.w3{grid-column:span 3}
+.cell-b.w4{grid-column:span 4}
+.cell-b.w6{grid-column:span 6}
+.cell-b h3{font-size:17.5px;font-weight:700;margin-bottom:8px}
+.cell-b p{font-size:14px;color:var(--mut)}
+.cell-b .viz{margin-top:18px}
+.pillrow{display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-size:12px;border:1px solid var(--line-strong);border-radius:99px;padding:5px 12px;color:var(--mut)}
+.pill.on{background:rgba(103,80,164,.18);border-color:rgba(103,80,164,.5);color:var(--purple)}
+html[data-theme="dark"] .pill{color:#cfc8dd}
+html[data-theme="dark"] .pill.on{background:rgba(103,80,164,.25);color:#d9ccff}
+.flow{display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+.flow div{background:var(--flow-bg);border:1px solid var(--line);border-radius:9px;padding:7px 12px;color:var(--flow-tx)}
+.flow div b{color:var(--purple);font-weight:700}
+html[data-theme="dark"] .flow div b{color:var(--purple-lt)}
+.flow div:last-child{background:rgba(103,80,164,.18);border-color:rgba(103,80,164,.45);color:var(--purple)}
+html[data-theme="dark"] .flow div:last-child{color:#d9ccff}
+.minibars{display:flex;align-items:flex-end;gap:7px;height:88px}
+.minibars i{flex:1;background:linear-gradient(180deg,var(--purple-lt),var(--purple));border-radius:4px 4px 0 0;min-height:8%}
+.minibars i:nth-child(6){background:linear-gradient(180deg,#f3b7cd,#c97ba3)}
+.ring{width:96px;height:96px;border-radius:50%;background:conic-gradient(var(--purple) 0 42%,#f3b7cd 42% 64%,#e8cf90 64% 78%,var(--ring-free) 78% 100%);position:relative;margin:6px auto 0}
+.ring::after{content:"";position:absolute;inset:16px;background:var(--panel);border-radius:50%}
+.ring span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mut);z-index:1}
+.idflow{display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+.idflow div{border:1px dashed var(--line-strong);border-radius:9px;padding:8px 12px;color:var(--flow-tx)}
+.idflow div.ok{border-style:solid;background:rgba(103,80,164,.18);border-color:rgba(103,80,164,.45);color:var(--purple)}
+html[data-theme="dark"] .idflow div.ok{color:#d9ccff}
+.stores{display:flex;gap:8px;flex-wrap:wrap}
+.stores span{font-size:12.5px;border:1px solid var(--line-strong);border-radius:99px;padding:6px 14px;color:var(--mut)}
+html[data-theme="dark"] .stores span{color:#cfc8dd}
+.stores span.on{background:rgba(103,80,164,.18);border-color:rgba(103,80,164,.5);color:var(--purple)}
+html[data-theme="dark"] .stores span.on{background:rgba(103,80,164,.25);color:#d9ccff}
+
+/* 定价（明暗反差：主题反转色） */
+.price{background:var(--price-bg);color:var(--price-ink);border-radius:24px;padding:70px 56px;margin-top:96px;display:grid;grid-template-columns:1fr auto;gap:36px;align-items:center;transition:background .35s}
+html[data-theme="dark"] .price{box-shadow:0 24px 60px rgba(0,0,0,.35)}
+html[data-theme="light"] .price{box-shadow:0 24px 60px rgba(23,22,26,.18)}
+.price h2{font-size:clamp(28px,3.6vw,42px);font-weight:800;line-height:1.3}
+.price p{margin-top:14px;font-size:15.5px;color:var(--price-mut);max-width:32em}
+.price .num{font-size:clamp(60px,7vw,96px);font-weight:800;letter-spacing:-.02em;color:var(--price-num)}
+.price .num small{font-size:20px;color:var(--price-mut);font-weight:600}
+
+/* 联系 */
+.contact{text-align:center;padding:80px 0 50px}
+.contact h2{font-size:clamp(28px,4vw,44px);font-weight:800}
+.contact .qr{display:inline-block;margin-top:36px;background:#fff;border-radius:18px;padding:20px;border:1px solid var(--line);box-shadow:0 0 40px rgba(103,80,164,.22)}
+.contact .qr img{width:180px;height:180px;display:block}
+.contact .hint{margin-top:16px;font-size:13px;color:var(--mut)}
+footer{border-top:1px solid var(--line);margin-top:20px;padding:24px 0 40px;font-size:13px;color:var(--mut);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+
+@media(max-width:900px){
+  .price{grid-template-columns:1fr;padding:52px 32px}
+}
+@media(max-width:640px){
+  .glow{overflow-x:auto;padding-bottom:6px}
+  .panel{min-width:620px}
+  .g-head,.g-row{grid-template-columns:72px repeat(7,88px)}
+  .g-row .room{position:sticky;left:0;background:var(--panel);z-index:1;font-size:11px}
+  .bento{grid-template-columns:1fr 1fr}
+  .bento>.cell-b{grid-column:span 2;grid-row:auto}
+  .hero{padding-top:52px}
+}
+</style>
+</head>
+<body>
+
+<div class="wrap hero-anim">
+<nav>
+  <div class="brand"><i></i>Hotel Local</div>
+  <div class="nav-r">
+    <button class="tgl" id="themeToggle" aria-label="切换明暗主题" title="切换明暗主题">
+      <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 14.2A8.6 8.6 0 0 1 9.8 3.4a8.6 8.6 0 1 0 10.8 10.8Z"/></svg>
+    </button>
+    <a class="cta" href="#contact">加微信开通</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <h1>把房态交给一块屏。</h1>
+  <p class="sub">为民宿、青旅与中小酒店的<b>多门店管理系统</b> —— 日历、订单、床位、美团房价自动同步，¥15/月。</p>
+</header>
+
+<section class="glow" aria-label="房态日历示意">
+  <div class="panel">
+    <div class="top"><b>房态日历 · 12 月第 1 周</b><span>今日 12/2 · 剩 6 间</span></div>
+    <div class="g-head"><div>房间</div><div>11/30</div><div>12/1</div><div class="td">12/2</div><div>12/3</div><div>12/4</div><div>12/5</div><div>12/6</div></div>
+    <div class="g-row"><div class="room">101<small>大床房</small></div>
+      <div class="cell" style="grid-column:2/4"><div class="blk in" style="left:3px;right:3px">陈晨 ×2晚</div></div>
+      <div class="cell tdcol"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    </div>
+    <div class="g-row"><div class="room">102<small>双床房</small></div>
+      <div class="cell"></div>
+      <div class="cell" style="grid-column:3/6"><div class="blk mt" style="left:3px;right:3px">王磊 · 美团 ×3晚</div></div>
+      <div class="cell"></div><div class="cell"></div>
+    </div>
+    <div class="g-row"><div class="room">203<small>青旅四人间</small></div>
+      <div class="cell"></div><div class="cell"></div>
+      <div class="cell" style="grid-column:4/6"><div class="blk yl" style="left:3px;right:3px">3号床 周晓 ×2晚</div></div>
+      <div class="cell"></div><div class="cell"></div>
+    </div>
+    <div class="g-row"><div class="room">205<small>大床房</small></div>
+      <div class="cell"></div><div class="cell"></div><div class="cell tdcol"></div><div class="cell"></div>
+      <div class="cell" style="grid-column:6/9"><div class="blk in" style="left:3px;right:3px">刘芳 · 携程 ×3晚</div></div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--legend-in)"></i>在住 / 门店</span>
+      <span><i style="background:#f3b7cd"></i>美团</span>
+      <span><i style="background:#e8cf90"></i>青旅床位</span>
+      <span><i style="background:var(--legend-free)"></i>空闲可订</span>
+    </div>
+  </div>
+</section>
+
+<section class="bento">
+  <div class="cell-b tall">
+    <h3>双业态，一个系统</h3>
+    <p>标准房整间预订，青旅按床位预订，冲突检测精确到床。换房自动算差价，换床免差价。</p>
+    <div class="viz pillrow"><span class="pill on">整房 ¥233 起</span><span class="pill">床位 ¥65</span><span class="pill">押金</span><span class="pill">钟点房</span><span class="pill">续住补差</span></div>
+  </div>
+  <div class="cell-b w4">
+    <h3>美团房态自动同步</h3>
+    <p>浏览器扩展配对一次，每天自动采集上报，以美团为准覆盖系统房型，下架房型自动归档。</p>
+    <div class="viz flow"><div>美团后台 · <b>Aural 松风入梦大床房</b> 改价 → ¥233.2</div><div>扩展采集 · 每日房量 3 → 2</div><div>系统房型已自动覆盖 · 手机端日历已更新</div></div>
+  </div>
+  <div class="cell-b">
+    <h3>经营分析</h3>
+    <p>收入按天分摊，退款不重复扣。</p>
+    <div class="viz minibars"><i style="height:46%"></i><i style="height:58%"></i><i style="height:74%"></i><i style="height:64%"></i><i style="height:88%"></i><i style="height:96%"></i><i style="height:52%"></i></div>
+  </div>
+  <div class="cell-b">
+    <h3>来源分布</h3>
+    <p>门店 / 美团 / 携程 / 飞猪 / 民宿。</p>
+    <div class="viz ring"><span>42% 门店</span></div>
+  </div>
+  <div class="cell-b w3">
+    <h3>入住认证</h3>
+    <p>订单签发 72h 临时链接，顾客手机传身份证，管理员在线审核；照片私密存储。</p>
+    <div class="viz idflow"><div>顾客 · 上传身份证人像面 ✓</div><div>顾客 · 上传国徽面 ✓</div><div class="ok">管理员 · 审核通过，可办理入住</div></div>
+  </div>
+  <div class="cell-b w3">
+    <h3>订单全流程</h3>
+    <p>新建、入住、换房、续住、退房、取消退款，金额实时预览。</p>
+    <div class="viz pillrow"><span class="pill">开单</span><span class="pill on">入住</span><span class="pill">换房</span><span class="pill">退款 −¥250</span></div>
+  </div>
+  <div class="cell-b w6">
+    <h3>多门店</h3>
+    <p>门店账号登录，数据按店隔离。</p>
+    <div class="viz stores"><span class="on">演示门店</span><span>演示门店 B</span></div>
+  </div>
+</section>
+
+<section class="price">
+  <div>
+    <h2>一口价，<br>没有第二档。</h2>
+    <p>全部功能都在这一档里：日历、双业态、美团同步、订单、认证、分析、多门店。不接支付、不抽佣，按月开通。</p>
+  </div>
+  <div class="num">¥15<small> /月</small></div>
+</section>
+
+<section class="contact" id="contact">
+  <h2>加微信，开通就用。</h2>
+  <div class="qr"><img src="data:image/png;base64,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" alt="微信二维码（占位）" width="180" height="180"></div>
+  <p class="hint">占位二维码 · 正式版替换为客服微信 · 微信号：hotel-local（占位）</p>
+</section>
+
+<footer>
+  <span>© 2026 Hotel Local · 酒店管理系统</span>
+  <span>房态日历 · 双业态 · 美团同步 · 订单 · 认证 · 分析</span>
+</footer>
+</div>
+
+<script>
+(function(){
+  var KEY='hl-theme';
+  var saved=null;
+  try{saved=localStorage.getItem(KEY)}catch(e){}
+  if(saved==='light'||saved==='dark'){document.documentElement.setAttribute('data-theme',saved)}
+  if(location.hash==='#light'||location.hash==='#dark'){document.documentElement.setAttribute('data-theme',location.hash.slice(1))}
+  document.getElementById('themeToggle').addEventListener('click',function(){
+    var cur=document.documentElement.getAttribute('data-theme')==='light'?'dark':'light';
+    document.documentElement.setAttribute('data-theme',cur);
+    try{localStorage.setItem(KEY,cur)}catch(e){}
+  });
+})();
+</script>
+
+</body>
+</html>

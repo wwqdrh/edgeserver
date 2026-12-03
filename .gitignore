@@ -1,0 +1,11 @@
+.workbuddy
+dist
+node_modules
+.DS_Store
+.trae
+assets
+db
+logs
+private
+runtime
+
