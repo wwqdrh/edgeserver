@@ -2,16 +2,13 @@
 # 门店鉴权：staff 账号登录签发 JWT（claims 带 store_id），业务接口挂 jwt;tenant 做数据隔离
 base:
   name: hotellocal-server
-  port: 54378
+  port: 80
   envfile: "./.env"
   noextra: true
   assets: ./static                     # 静态托管（顾客认证页 static/index.html 等），URL 前缀 /static
   assetheaders:                        # 安全响应头：所有静态路由 + SPA fallback 生效（API 需网关层另加）
     X-Frame-Options: "DENY"                    # 禁止 iframe 嵌套（防点击劫持）
     X-Content-Type-Options: "nosniff"          # 禁止 MIME 嗅探
-    Content-Security-Policy: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"
-    # CSP 说明：顾客认证页为单文件内联 script/style，故 script/style 需 unsafe-inline；
-    # img-src data:/blob: 供预览与未来拍照回显使用；外链资源一律禁止
   api:
     prefix: /api
     path: ./api
