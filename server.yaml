@@ -2,7 +2,7 @@
 # 门店鉴权：staff 账号登录签发 JWT（claims 带 store_id），业务接口挂 jwt;tenant 做数据隔离
 base:
   name: hotellocal-server
-  port: 8000
+  port: 54378
   envfile: "./.env"
   noextra: true
   assets: ./static                     # 静态托管（顾客认证页 static/index.html 等），URL 前缀 /static
