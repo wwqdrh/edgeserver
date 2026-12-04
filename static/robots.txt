@@ -1,0 +1,8 @@
+# Hotel Local 站点 robots
+User-agent: *
+Allow: /
+
+# 页面：
+#   /static/index.html   产品：酒店管理系统
+#   /static/police.html  产品：公安系统对接
+#   /static/verify.html  顾客入住认证页（功能页，无需收录）

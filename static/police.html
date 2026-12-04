@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<!-- server/static/police.html — 产品页：酒店对接公安系统（旅馆业治安管理信息系统对接）
+     营销落地页：明暗主题切换、按店报价、微信二维码联系（不实现功能，仅产品介绍）
+     公共组件（顶部导航/页脚）经 edge 服务端 include 展开：components/nav.html、components/footer.html
+     产品导航：酒店管理系统（index.html）· 公安系统对接（本页）；no-cache 发版即生效 -->
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+/* 主题防闪烁：渲染前先恢复上次主题 */
+try{var t=localStorage.getItem('hl-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}
+</script>
+
+<!-- SEO：公安系统对接产品页 -->
+<title>Hotel Local 酒店公安系统对接 · 旅馆业治安管理信息系统上报 | 入住即上传 · 退房自动注销</title>
+<meta name="description" content="Hotel Local 公安系统对接服务：帮酒店、民宿、青旅对接旅馆业治安管理信息系统，入住登记自动上报、退房自动注销、身份证/护照/港澳台通行证 OCR 识别、回执编号留存审计、连锁多店统一管理。一次对接，长期合规，按店报价。">
+<meta name="keywords" content="酒店公安系统对接,旅馆业治安管理信息系统,旅客住宿信息上报,实名登记系统,公安联网报警,民宿公安报备,酒店入住登记系统,境外旅客证件识别">
+<meta name="robots" content="index,follow">
+<meta name="author" content="Hotel Local">
+<!-- TODO：正式域名确定后补充 <link rel="canonical"> 与 og:url -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hotel Local">
+<meta property="og:title" content="Hotel Local 酒店公安系统对接 · 旅客登记一键上报">
+<meta property="og:description" content="对接旅馆业治安管理信息系统：入住即上传、退房即注销、证件自动识别、回执留痕，一次对接长期合规。">
+<meta property="og:image" content="https://hotel-1257938609.cos.ap-guangzhou.myqcloud.com/wechat.png">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Service",
+  "name": "Hotel Local 酒店公安系统对接",
+  "serviceType": "旅馆业治安管理信息系统对接服务",
+  "provider": { "@type": "Organization", "name": "Hotel Local" },
+  "areaServed": "CN",
+  "description": "帮酒店、民宿、青旅完成旅馆业治安管理信息系统对接：入住登记自动上报、退房自动注销、证件 OCR 识别、回执编号留存、连锁多店统一管理。含部署、设备对接与年检维护，按店报价。",
+  "featureList": "入住自动上报,退房自动注销,证件OCR识别,回执留存,多店统一管理"
+}
+</script>
+
+<style>
+:root{
+  --purple:#6750A4; --purple-lt:#b79ddd; --purple-deep:#21005D;
+}
+/* 暗色主题（默认） */
+html[data-theme="dark"]{
+  --bg:#141317; --panel:#1d1b22; --panel2:#232028; --ink:#f2f0f6; --mut:#a8a2b5;
+  --line:rgba(255,255,255,.07); --line-strong:rgba(255,255,255,.12);
+  --ok-bg:rgba(76,175,80,.16); --ok-tx:#8fd694; --ok-bd:rgba(76,175,80,.45);
+  --doc-bg:rgba(232,207,144,.16); --doc-tx:#e8cf90; --doc-bd:rgba(232,207,144,.35);
+  --tdcol:rgba(103,80,164,.10);
+  --glow:rgba(103,80,164,.35);
+  --price-bg:#FEF7FF; --price-ink:#1a1820; --price-mut:#6f6a7a; --price-num:#6750A4;
+  --panel-shadow:0 30px 80px rgba(0,0,0,.5);
+  --flow-bg:rgba(255,255,255,.04); --flow-tx:#cfc8dd;
+  --pill-bg:var(--panel);
+}
+/* 亮色主题 */
+html[data-theme="light"]{
+  --bg:#ffffff; --panel:#faf8fd; --panel2:#ffffff; --ink:#1a1820; --mut:#6f6a7a;
+  --line:#ece7f2; --line-strong:#e0daeb;
+  --ok-bg:#E6F4E9; --ok-tx:#1B5E20; --ok-bd:#b6d9bd;
+  --doc-bg:#F4E5C0; --doc-tx:#7A5900; --doc-bd:#e2cf9d;
+  --tdcol:#f0eaf8;
+  --glow:rgba(103,80,164,.16);
+  --price-bg:#17161a; --price-ink:#f2f0f6; --price-mut:#a8a2b5; --price-num:#b79ddd;
+  --panel-shadow:0 24px 60px rgba(23,22,26,.10);
+  --flow-bg:#f4f1f9; --flow-tx:#575168;
+  --pill-bg:var(--panel);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75;-webkit-font-smoothing:antialiased;transition:background .35s ease,color .35s ease}
+.wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+.hero-anim{animation:rise .8s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* hero */
+.hero{text-align:center;padding:76px 0 30px}
+.hero h1{font-size:clamp(38px,5.6vw,64px);font-weight:800;letter-spacing:-.01em;line-height:1.25}
+.hero .sub{margin-top:18px;font-size:17px;color:var(--mut)}
+.hero .sub b{color:var(--purple);font-weight:600}
+html[data-theme="dark"] .hero .sub b{color:var(--purple-lt)}
+.hero-btns{margin-top:28px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn-primary{background:var(--purple);color:#fff;text-decoration:none;border:none;padding:13px 30px;border-radius:999px;font-size:16px;font-weight:700;box-shadow:0 0 24px rgba(103,80,164,.28);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn-primary:hover{background:#7a62b8}
+.btn-ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line-strong);text-decoration:none;padding:13px 26px;border-radius:999px;font-size:16px;font-weight:600;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.btn-ghost:hover{border-color:var(--purple)}
+
+/* 发光面板 */
+.glow{position:relative;margin:64px auto 0}
+.glow::before{content:"";position:absolute;inset:-40px;background:radial-gradient(ellipse 60% 50% at 50% 40%,var(--glow),transparent 70%);filter:blur(18px);pointer-events:none}
+.panel{position:relative;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:18px 18px 8px;box-shadow:var(--panel-shadow),inset 0 1px 0 rgba(255,255,255,.05)}
+html[data-theme="light"] .panel{box-shadow:var(--panel-shadow)}
+.panel .top{display:flex;justify-content:space-between;align-items:center;padding:0 6px 14px;gap:10px}
+.panel .top b{font-size:14.5px}
+.panel .top span{font-size:12px;color:var(--purple);background:rgba(103,80,164,.14);border:1px solid rgba(103,80,164,.4);padding:4px 12px;border-radius:99px;white-space:nowrap}
+html[data-theme="dark"] .panel .top span{color:#d9ccff;background:rgba(103,80,164,.22)}
+
+/* 上报流水表 */
+.lg-head,.lg-row{display:grid;grid-template-columns:64px 1fr 130px 150px;gap:10px;align-items:center}
+.lg-head{font-size:12px;color:var(--mut);padding:6px 10px}
+.lg-row{border-top:1px solid var(--line);min-height:48px;padding:6px 10px}
+.lg-time{font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.lg-who{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-who small{display:block;font-size:11px;color:var(--mut);font-weight:400}
+.lg-doc{font-size:11.5px;border:1px solid var(--doc-bd);background:var(--doc-bg);color:var(--doc-tx);border-radius:99px;padding:3px 11px;justify-self:start;white-space:nowrap}
+.lg-ok{font-size:11.5px;border:1px solid var(--ok-bd);background:var(--ok-bg);color:var(--ok-tx);border-radius:99px;padding:3px 11px;justify-self:end;white-space:nowrap}
+.lg-note{font-size:11.5px;color:var(--mut);justify-self:end;white-space:nowrap}
+.legend{display:flex;gap:16px;flex-wrap:wrap;padding:12px 6px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-top:96px}
+.cell-b{grid-column:span 2;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 24px;position:relative;overflow:hidden;transition:background .35s,border-color .35s}
+.cell-b.tall{grid-row:span 2}
+.cell-b.w3{grid-column:span 3}
+.cell-b.w4{grid-column:span 4}
+.cell-b.w6{grid-column:span 6}
+.cell-b h3{font-size:17.5px;font-weight:700;margin-bottom:8px}
+.cell-b p{font-size:14px;color:var(--mut)}
+.cell-b p b{color:var(--ink);font-weight:600}
+.cell-b .viz{margin-top:18px}
+.pillrow{display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-size:12px;border:1px solid var(--line-strong);border-radius:99px;padding:5px 12px;color:var(--mut)}
+.pill.on{background:rgba(103,80,164,.18);border-color:rgba(103,80,164,.5);color:var(--purple)}
+html[data-theme="dark"] .pill{color:#cfc8dd}
+html[data-theme="dark"] .pill.on{background:rgba(103,80,164,.25);color:#d9ccff}
+.flow{display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+.flow div{background:var(--flow-bg);border:1px solid var(--line);border-radius:9px;padding:7px 12px;color:var(--flow-tx)}
+.flow div b{color:var(--purple);font-weight:700}
+html[data-theme="dark"] .flow div b{color:var(--purple-lt)}
+.flow div:last-child{background:rgba(103,80,164,.18);border-color:rgba(103,80,164,.45);color:var(--purple)}
+html[data-theme="dark"] .flow div:last-child{color:#d9ccff}
+.idflow{display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+.idflow div{border:1px dashed var(--line-strong);border-radius:9px;padding:8px 12px;color:var(--flow-tx)}
+.idflow div.ok{border-style:solid;background:rgba(103,80,164,.18);border-color:rgba(103,80,164,.45);color:var(--purple)}
+html[data-theme="dark"] .idflow div.ok{color:#d9ccff}
+.stores{display:flex;gap:8px;flex-wrap:wrap}
+.stores span{font-size:12.5px;border:1px solid var(--line-strong);border-radius:99px;padding:6px 14px;color:var(--mut)}
+html[data-theme="dark"] .stores span{color:#cfc8dd}
+.stores span.on{background:rgba(103,80,164,.18);border-color:rgba(103,80,164,.5);color:var(--purple)}
+html[data-theme="dark"] .stores span.on{background:rgba(103,80,164,.25);color:#d9ccff}
+
+/* 定价 */
+.price{background:var(--price-bg);color:var(--price-ink);border-radius:24px;padding:70px 56px;margin-top:96px;display:grid;grid-template-columns:1fr auto;gap:36px;align-items:center;transition:background .35s}
+html[data-theme="dark"] .price{box-shadow:0 24px 60px rgba(0,0,0,.35)}
+html[data-theme="light"] .price{box-shadow:0 24px 60px rgba(23,22,26,.18)}
+.price h2{font-size:clamp(28px,3.6vw,42px);font-weight:800;line-height:1.3}
+.price p{margin-top:14px;font-size:15.5px;color:var(--price-mut);max-width:32em}
+.price .num{font-size:clamp(44px,5.6vw,76px);font-weight:800;letter-spacing:-.02em;color:var(--price-num)}
+.price .num small{font-size:20px;color:var(--price-mut);font-weight:600}
+
+/* 联系 */
+.contact{text-align:center;padding:80px 0 50px}
+.contact h2{font-size:clamp(28px,4vw,44px);font-weight:800}
+.contact .qr{display:inline-block;margin-top:36px;background:#fff;border-radius:18px;padding:20px;border:1px solid var(--line);box-shadow:0 0 40px rgba(103,80,164,.22)}
+.contact .qr img{width:180px;height:180px;display:block}
+.contact .hint{margin-top:16px;font-size:13px;color:var(--mut)}
+
+@media(max-width:900px){
+  .price{grid-template-columns:1fr;padding:52px 32px}
+}
+@media(max-width:640px){
+  .glow{overflow-x:auto;padding-bottom:6px}
+  .panel{min-width:620px}
+  .lg-head,.lg-row{grid-template-columns:56px 1fr 110px 130px}
+  .bento{grid-template-columns:1fr 1fr}
+  .bento>.cell-b{grid-column:span 2;grid-row:auto}
+  .hero{padding-top:52px}
+}
+</style>
+</head>
+<body>
+
+<!-- 全站顶部导航（公共组件，服务端 include 展开） -->
+<header class="site-nav"><!--#include file="/components/nav.html" --></header>
+
+<main class="wrap hero-anim">
+
+<header class="hero">
+  <h1>旅客登记，一键上报。</h1>
+  <p class="sub">为酒店、民宿与青旅的<b>公安系统对接服务</b> —— 对接旅馆业治安管理信息系统，入住即上传、退房即注销。</p>
+  <div class="hero-btns">
+    <a class="btn-primary" href="#contact">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 20l1-4.1a8.4 8.4 0 1 1 17-4.4Z"/></svg>
+      扫码咨询开通
+    </a>
+    <a class="btn-ghost" href="/static/index.html">了解酒店管理系统</a>
+  </div>
+</header>
+
+<section class="glow" aria-label="旅客上报流水示意">
+  <div class="panel">
+    <div class="top"><b>旅客上报流水 · 12 月 2 日</b><span>今日 12/2 · 已上报 42 人次</span></div>
+    <div class="lg-head"><div>时间</div><div>旅客 / 房间</div><div>证件</div><div style="text-align:right">上报状态</div></div>
+    <div class="lg-row"><div class="lg-time">14:32</div>
+      <div class="lg-who">王磊<small>301 · 大床房</small></div>
+      <div class="lg-doc">身份证</div>
+      <span class="lg-ok">已上传 · 回执 4401022</span>
+    </div>
+    <div class="lg-row"><div class="lg-time">15:07</div>
+      <div class="lg-who">SANDRA LEE<small>102 · 双床房 · 境外旅客</small></div>
+      <div class="lg-doc">护照</div>
+      <span class="lg-ok">已上传 · 回执 4401023</span>
+    </div>
+    <div class="lg-row"><div class="lg-time">16:40</div>
+      <div class="lg-who">周晓<small>203 · 青旅四人间 · 3 号床</small></div>
+      <div class="lg-doc">身份证</div>
+      <span class="lg-ok">已上传 · 回执 4401024</span>
+    </div>
+    <div class="lg-row"><div class="lg-time">21:05</div>
+      <div class="lg-who">陈晨<small>102 · 双床房 · 退房</small></div>
+      <div class="lg-doc">—</div>
+      <span class="lg-ok">已自动注销</span>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--doc-bg)"></i>证件类型（OCR 自动识别）</span>
+      <span><i style="background:var(--ok-bg)"></i>上报 / 注销成功</span>
+      <span><i style="background:var(--pill-bg);border:1px solid var(--line-strong)"></i>回执编号自动留存</span>
+    </div>
+  </div>
+</section>
+
+<section class="bento">
+  <div class="cell-b tall">
+    <h3>一次对接，长期合规</h3>
+    <p>对接各地<b>旅馆业治安管理信息系统</b>与实名登记平台，开业验收、日常检查都从容。对接、部署、年检维护一站搞定。</p>
+    <div class="viz pillrow"><span class="pill on">实名登记</span><span class="pill">境外旅客</span><span class="pill">回执留痕</span><span class="pill">自动注销</span><span class="pill">年检维护</span></div>
+  </div>
+  <div class="cell-b w4">
+    <h3>入住即上报，无需二次录入</h3>
+    <p>前台在系统里办理入住，旅客信息自动生成治安登记单并上传公安平台，<b>全程零手工录入</b>。</p>
+    <div class="viz flow"><div>前台办理入住 · <b>旅客信息自动带出</b></div><div>生成治安登记单 · 证件信息自动填充</div><div>上传公安平台 · 回执编号自动留存 ✓</div></div>
+  </div>
+  <div class="cell-b">
+    <h3>证件自动识别</h3>
+    <p>拍照即识别，境外旅客也从容。</p>
+    <div class="viz pillrow"><span class="pill on">身份证</span><span class="pill">护照</span><span class="pill">港澳台通行证</span><span class="pill">OCR</span></div>
+  </div>
+  <div class="cell-b">
+    <h3>退房自动注销</h3>
+    <p>退房即向平台注销，避免「人走房空」的过期在住数据。</p>
+    <div class="viz flow"><div>办理退房 → <b>自动向平台注销</b> ✓</div></div>
+  </div>
+  <div class="cell-b">
+    <h3>数据安全留痕</h3>
+    <p>传输加密存储，每次上报都有回执与操作留痕。</p>
+    <div class="viz idflow"><div>上报 · 回执编号留存 ✓</div><div>操作日志 · 可追溯审计 ✓</div></div>
+  </div>
+  <div class="cell-b w3">
+    <h3>青旅床位也支持</h3>
+    <p>按床位逐一登记上报，不漏一个旅客。</p>
+    <div class="viz pillrow"><span class="pill on">按床位上报</span><span class="pill">拼房不混</span></div>
+  </div>
+  <div class="cell-b w3">
+    <h3>连锁多店统一管理</h3>
+    <p>多门店统一查看各店上报状态，漏报自动提醒。</p>
+    <div class="viz stores"><span class="on">演示门店 · 正常</span><span>演示门店 B · 正常</span></div>
+  </div>
+  <div class="cell-b w6">
+    <h3>与酒店管理系统天然打通</h3>
+    <p>本服务与 <b>Hotel Local 酒店管理系统</b>同源：入住、换房、退房动作实时联动公安上报，无需两套系统对账。</p>
+    <div class="viz pillrow"><span class="pill">日历预订</span><span class="pill on">自动上报</span><span class="pill">美团同步</span><span class="pill">订单认证</span></div>
+  </div>
+</section>
+
+<section class="price">
+  <div>
+    <h2>一次对接，<br>长期安心。</h2>
+    <p>费用按门店规模与所在地区公安平台一口价报价：含系统对接、上门（远程）部署、证件读取设备联调、平台年检与日常维护。加微信即可获取报价。</p>
+  </div>
+  <div class="num">按店<small> 报价</small></div>
+</section>
+
+<section class="contact" id="contact">
+  <h2>加微信，聊聊你的门店。</h2>
+  <div class="qr"><img src="https://hotel-1257938609.cos.ap-guangzhou.myqcloud.com/wechat.png" alt="站长微信二维码"></div>
+  <p class="hint">微信扫码添加站长 · 备注所在城市与门店数，获取对接方案与报价</p>
+</section>
+
+</main>
+
+<!-- 全站页脚（公共组件，服务端 include 展开） -->
+<footer class="site-footer"><!--#include file="/components/footer.html" --></footer>
+
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!--
+  components/footer.html — 全站共享页脚（edge SSI include，服务端展开，SEO 友好）
+  内容：品牌与标语、产品导航、联系入口、版权
+  ⚠️ 本文件会被 SSI 引擎扫描，注释里不要出现 "#include" 字面指令（会真的被执行）
+  页面引入：<footer class="site-footer"> 内写 include 指令，目标 file="/components/footer.html"
+-->
+<style>
+.site-footer{border-top:1px solid var(--line);margin-top:20px;padding:26px 0 40px;font-size:13px;color:var(--mut)}
+.sf-inner{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center}
+.sf-brand{font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px}
+.sf-brand i{width:11px;height:11px;border-radius:3px;background:var(--purple);display:inline-block}
+.sf-links{display:flex;gap:16px;flex-wrap:wrap}
+.sf-links a{color:var(--mut);text-decoration:none;transition:color .2s}
+.sf-links a:hover{color:var(--purple)}
+html[data-theme="dark"] .sf-links a:hover{color:#b79ddd}
+.sf-copy{text-align:center;margin-top:18px;font-size:12px;color:var(--mut);opacity:.8}
+</style>
+<div class="sn-wrap">
+  <div class="sf-inner">
+    <div class="sf-brand"><i></i>Hotel Local</div>
+    <div class="sf-links">
+      <a href="/static/index.html">酒店管理系统</a>
+      <a href="/static/police.html">公安系统对接</a>
+      <a href="#contact">联系站长</a>
+    </div>
+  </div>
+  <p class="sf-copy">© 2026 Hotel Local · 门店数字化 · 房态日历 / 双业态预订 / 美团同步 / 公安实名上报</p>
+</div>

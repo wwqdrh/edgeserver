@@ -1,0 +1,73 @@
+<!--
+  components/nav.html — 全站共享顶部导航（edge SSI include，服务端展开，SEO 友好）
+  结构：品牌 Logo（→ 首页）+ 产品菜单（酒店管理系统 / 公安系统对接）+ 明暗主题切换 + 加微信开通 CTA
+  内置脚本：主题切换（localStorage 持久化 + #hash 覆盖）、当前产品高亮
+  ⚠️ 本文件会被 SSI 引擎扫描，注释里不要出现 "#include" 字面指令（会真的被执行）
+  页面引入：<header class="site-nav"> 内写 include 指令，目标 file="/components/nav.html"
+-->
+<style>
+.sn-wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+.site-nav{padding:24px 0}
+.site-nav nav{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.sn-l{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:19px;display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none}
+.brand i{width:14px;height:14px;border-radius:4px;background:var(--purple);box-shadow:0 0 14px rgba(103,80,164,.55)}
+.sn-menu{display:flex;gap:6px;flex-wrap:wrap}
+.sn-menu a{font-size:13.5px;color:var(--mut);text-decoration:none;padding:6px 13px;border-radius:999px;border:1px solid transparent;transition:background .2s,color .2s;white-space:nowrap}
+.sn-menu a:hover{color:var(--ink);background:var(--panel)}
+.sn-menu a.on{color:var(--purple);background:rgba(103,80,164,.14);border-color:rgba(103,80,164,.4);font-weight:600}
+html[data-theme="dark"] .sn-menu a.on{color:#d9ccff;background:rgba(103,80,164,.22)}
+.nav-r{display:flex;align-items:center;gap:12px}
+.sn-cta{background:var(--purple);color:#fff;text-decoration:none;padding:11px 22px;border-radius:999px;font-size:15px;font-weight:600;box-shadow:0 0 24px rgba(103,80,164,.28);white-space:nowrap}
+.sn-cta:hover{background:#7a62b8}
+.tgl{width:44px;height:44px;border-radius:999px;border:1px solid var(--line-strong);background:var(--panel);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .3s,border-color .3s;flex-shrink:0}
+.tgl:hover{border-color:var(--purple)}
+.tgl svg{width:20px;height:20px;display:none}
+html[data-theme="dark"] .tgl .i-sun{display:block}
+html[data-theme="light"] .tgl .i-moon{display:block}
+@media(max-width:640px){
+  .site-nav{padding:16px 0}
+  .sn-cta{padding:9px 16px;font-size:14px}
+}
+</style>
+<div class="sn-wrap">
+<nav>
+  <div class="sn-l">
+    <a class="brand" href="/static/index.html"><i></i>Hotel Local</a>
+    <div class="sn-menu">
+      <a class="p-link" href="/static/index.html" data-product="pms">酒店管理系统</a>
+      <a class="p-link" href="/static/police.html" data-product="police">公安系统对接</a>
+    </div>
+  </div>
+  <div class="nav-r">
+    <button class="tgl" aria-label="切换明暗主题" title="切换明暗主题">
+      <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 14.2A8.6 8.6 0 0 1 9.8 3.4a8.6 8.6 0 1 0 10.8 10.8Z"/></svg>
+    </button>
+    <a class="sn-cta" href="#contact">加微信开通</a>
+  </div>
+</nav>
+</div>
+<script>
+(function(){
+  /* 明暗主题：localStorage 持久化，#light/#hash 可覆盖 */
+  var KEY='hl-theme';
+  var saved=null;
+  try{saved=localStorage.getItem(KEY)}catch(e){}
+  if(saved==='light'||saved==='dark'){document.documentElement.setAttribute('data-theme',saved)}
+  if(location.hash==='#light'||location.hash==='#dark'){document.documentElement.setAttribute('data-theme',location.hash.slice(1))}
+  var tgl=document.querySelector('.site-nav .tgl');
+  if(tgl){tgl.addEventListener('click',function(){
+    var cur=document.documentElement.getAttribute('data-theme')==='light'?'dark':'light';
+    document.documentElement.setAttribute('data-theme',cur);
+    try{localStorage.setItem(KEY,cur)}catch(e){}
+  })}
+  /* 当前产品高亮：按路径匹配 data-product */
+  var path=location.pathname;
+  var cur=path.indexOf('police')>=0?'police':'pms';
+  var links=document.querySelectorAll('.site-nav .p-link');
+  for(var i=0;i<links.length;i++){
+    if(links[i].getAttribute('data-product')===cur)links[i].classList.add('on');
+  }
+})();
+</script>
