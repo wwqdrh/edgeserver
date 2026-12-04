@@ -1,5 +1,8 @@
 env.*
 !env.yaml
+.env
+admin_public.pem
+admin_private.pem
 .workbuddy
 *.pem
 *.log

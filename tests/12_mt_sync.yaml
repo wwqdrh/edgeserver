@@ -10,6 +10,7 @@
   args:
     json@phone: "13800000001"
     json@password: "store123456"
+    json@hotelName: 宋境民宿
   expect:
     status: 200
     json=@msg: 登录成功
@@ -23,6 +24,7 @@
   args:
     json@phone: "13800000001"
     json@password: "wrong-password"
+    json@hotelName: 宋境民宿
   expect:
     status: 400
     json=@msg: 账号或密码错误
@@ -119,6 +121,7 @@
   args:
     json@phone: "13800000002"
     json@password: "store123456"
+    json@hotelName: 宋境民宿B
   expect:
     status: 200
   action:

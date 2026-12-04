@@ -1,0 +1,5 @@
+{"msg":"loaded env file: /Users/dengronghui/project/hotelapp/hotellocal/server/env.dev.yaml","traceid":"9be00974-cedf-409c-a93f-3277c5a02f69"}
+{"msg":"config file not exsit","traceid":"9be00974-cedf-409c-a93f-3277c5a02f69"}
+{"msg":"server is start: ","traceid":"9be00974-cedf-409c-a93f-3277c5a02f69"}
+{"msg":"loaded env file: /Users/dengronghui/project/hotelapp/hotellocal/server/env.dev.yaml","traceid":"cc6a9a6c-2fd8-4b4c-9a9c-7c2af66c11b8"}
+{"msg":"config file not exsit","traceid":"cc6a9a6c-2fd8-4b4c-9a9c-7c2af66c11b8"}

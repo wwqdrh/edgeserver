@@ -1,13 +1,16 @@
-# 功能：门店账号登录：A/B 店 token 提取（senv 供后续模块 genv 引用）、错误密码 400、未登录/伪造 token 401
+# 功能：门店账号登录（三要素：手机号 + 密码 + 美团酒店名称）：A/B 店 token 提取（senv 供后续模块 genv 引用）、
+#       错误密码 400、酒店名称不匹配 400、要素缺失 400、未登录/伪造 token 401
 - url: /api/staff/auth/login
   method: post
   args:
     json@phone: "13800000001"
     json@password: store123456
+    json@hotelName: 宋境民宿
   expect:
     status: 200
     json=@msg: 登录成功
     json=@store.name: 演示门店
+    json=@store.mtHotelName: 宋境民宿
     json=@staff.role: manager
   action:
     json@accessToken: senv@user_token
@@ -16,6 +19,7 @@
   args:
     json@phone: "13800000002"
     json@password: store123456
+    json@hotelName: 宋境民宿B
   expect:
     status: 200
     json=@msg: 登录成功
@@ -27,9 +31,27 @@
   args:
     json@phone: "13800000001"
     json@password: wrong-password
+    json@hotelName: 宋境民宿
   expect:
     status: 400
     json=@msg: 账号或密码错误
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000001"
+    json@password: store123456
+    json@hotelName: 错误的酒店名称
+  expect:
+    status: 400
+    json=@msg: 美团酒店名称不匹配
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000001"
+    json@password: store123456
+  expect:
+    status: 400
+    json=@msg: 手机号、密码、美团酒店名称均必填
 - url: /api/room-types
   method: get
   expect:

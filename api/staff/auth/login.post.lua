@@ -1,11 +1,13 @@
 -- 功能：POST /api/staff/auth/login 门店账号登录（免鉴权，jwt whitelist）
 -- middlewares=audit
---       校验 argon2id 密码 → 签发 JWT，claims.user 携带 store_id（tenant 中间件据此注入）
+--       校验 argon2id 密码 + 美团酒店名称 → 签发 JWT，claims.user 携带 store_id（tenant 中间件据此注入）
+--       登录三要素：手机号 + 密码 + 美团酒店名称（stores.mt_hotel_name，由 superadmin 服务函数绑定）
 -- request=[
 --   {"name": "json@phone", "type": "string", "required": true},
---   {"name": "json@password", "type": "string", "required": true}
+--   {"name": "json@password", "type": "string", "required": true},
+--   {"name": "json@hotelName", "type": "string", "required": true}
 -- ]
--- description=门店账号登录；手机号全局唯一，直接定位所属门店
+-- description=门店账号登录；手机号全局唯一定位门店，美团酒店名称须与门店绑定一致
 -- tags=staff
 
 local common = require("common").bind(ctx, json)
@@ -13,8 +15,9 @@ local arg = common.arg
 
 local phone = arg("phone")
 local password = arg("password")
-if phone == nil or phone == "" or password == nil or password == "" then
-    ctx.json(400, {msg = "手机号和密码必填"})
+local hotelName = arg("hotelName")
+if phone == nil or phone == "" or password == nil or password == "" or hotelName == nil or hotelName == "" then
+    ctx.json(400, {msg = "手机号、密码、美团酒店名称均必填"})
     return
 end
 
@@ -42,6 +45,16 @@ if store.status ~= "active" then
     return
 end
 
+-- 登录三要素之三：美团酒店名称须与门店绑定一致（未绑定 / 不匹配均拒绝）
+if store.mt_hotel_name == nil or store.mt_hotel_name == "" then
+    ctx.json(400, {msg = "门店尚未绑定美团酒店，请联系站长完成绑定"})
+    return
+end
+if store.mt_hotel_name ~= hotelName then
+    ctx.json(400, {msg = "美团酒店名称不匹配"})
+    return
+end
+
 local tokenData, err = ctx.middleware("jwt", "token", {
     user = {
         id = staff.id,
@@ -61,5 +74,5 @@ ctx.json(200, {
     accessToken = tokenData.token,
     refreshToken = tokenData.refreshToken,
     staff = {id = staff.id, nickname = staff.nickname, role = staff.role, phone = staff.phone},
-    store = {id = store.id, name = store.name, code = store.code}
+    store = {id = store.id, name = store.name, code = store.code, mtHotelName = store.mt_hotel_name}
 })
