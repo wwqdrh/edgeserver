@@ -38,6 +38,13 @@ db:
     migrate: "./migrations/sqlite3"
     version: "latest"
     autoapi: false
+  - id: base
+    env: prod
+    driver: sqlite
+    dsn: ./db/data.db
+    migrate: "./migrations/sqlite3"
+    version: "latest"
+    autoapi: false
 
 plugins:
   - name: state
