@@ -5,7 +5,8 @@ base:
   port: 80
   envfile: "./.env"
   noextra: true
-  assets: ./static                     # 静态托管（顾客认证页 static/index.html 等），URL 前缀 /static
+  assets: ./static                     # 静态托管（官网产品页/认证页），URL 前缀 assetprefix
+  assetprefix: /                       # 挂站点根：/、/police.html、/robots.txt（默认目录名推导会带 /static 前缀）
   assetheaders:                        # 安全响应头：所有静态路由 + SPA fallback 生效（API 需网关层另加）
     X-Frame-Options: "DENY"                    # 禁止 iframe 嵌套（防点击劫持）
     X-Content-Type-Options: "nosniff"          # 禁止 MIME 嗅探

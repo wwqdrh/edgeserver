@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- server/static/index.html — 产品页：酒店管理系统（站点首页 / SPA fallback 目标）
      1) 营销落地页：明暗主题切换、¥15/月定价、微信二维码联系（不接支付）
-     2) 入口分流：/v/<token> 与 ?token= 认证短链 → 客户端跳转 /static/verify.html（认证页本体在 verify.html）
+     2) 入口分流：/v/<token> 与 ?token= 认证短链 → 客户端跳转 /verify.html（认证页本体在 verify.html）
      公共组件（顶部导航/页脚）经 edge 服务端 include 展开：components/nav.html、components/footer.html
      产品导航：酒店管理系统（本页）· 公安系统对接（police.html）；no-cache 发版即生效 -->
 <html lang="zh-CN" data-theme="dark">
@@ -17,7 +17,7 @@ try{var t=localStorage.getItem('hl-theme');if(t==='light'||t==='dark')document.d
 (function(){
   var m = location.pathname.match(/^\/(?:v|verify)\/([A-Za-z0-9_-]+)/);
   var token = m ? m[1] : new URLSearchParams(location.search).get('token');
-  if (token) location.replace('/static/verify.html?token=' + encodeURIComponent(token));
+  if (token) location.replace('/verify.html?token=' + encodeURIComponent(token));
 })();
 </script>
 
