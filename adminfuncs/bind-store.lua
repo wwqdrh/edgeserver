@@ -1,11 +1,12 @@
--- @desc 创建店铺绑定：校验手机号 + 密码后，把美团酒店名称绑定到账号所属门店（stores.mt_hotel_name）
--- @param phone string 门店账号手机号
--- @param password string 门店账号密码（明文，仅用于校验，不落库不返回）
--- @param hotelName string 美团酒店名称（登录三要素之一；绑定后登录必须传一致值）
--- @result 返回 {data={store={id,name,code,mt_hotel_name}}}
--- 说明：登录三要素 = 手机号 + 密码 + 美团酒店名称；门店未绑定（mt_hotel_name 为空）时登录被拒绝。
---       重复执行为覆盖绑定（换绑），同样需要通过账号密码校验。
+-- @desc 门店注册（superadmin 服务函数）：手机号 + 密码 + 美团酒店名称 开店
+--       注册校验：手机号已注册 → 报错；美团酒店名称已被其他门店占用 → 报错
+--       未注册则新建门店 + 门店账号（staff.store_id 归属门店，stores.staff_id 记录店主账号）
+-- @param phone string 门店账号手机号（全局唯一）
+-- @param password string 门店账号密码（明文传入，argon2id 落库，不回传）
+-- @param hotelName string 美团酒店名称（登录三要素之一，全局唯一；登录须传一致值）
+-- @result 返回 {data={store={id,name,code,mt_hotel_name}, staff={id,phone}}}
 local state = require("state")
+local common = require("common")
 
 local params = ctx.req("params") or {}
 local phone = tostring(params.phone or "")
@@ -17,37 +18,74 @@ if phone == "" or password == "" or hotelName == "" then
     return
 end
 
--- 1. 手机号定位账号 + 密码校验（与登录同一 argon2id 校验）
-local res = state.orm().table({"staff"}).where({phone = phone}).first({}).exec("base")
-if res.err ~= nil or next(res.res) == nil then
-    ctx.json(400, {msg = "账号或密码错误"})
-    return
-end
-local staff = res.res[1] or res.res
-if not state.password_check(password, staff.password_hash) then
-    ctx.json(400, {msg = "账号或密码错误"})
+-- 1. 手机号查重：已注册即报错
+local phoneRes = state.orm().table({"staff"}).where({phone = phone}).first({}).exec("base")
+if phoneRes.err == nil and type(phoneRes.res) == "table" and next(phoneRes.res) ~= nil then
+    ctx.json(400, {msg = "该手机号已注册"})
     return
 end
 
--- 2. 定位所属门店
-local storeRes = state.orm().table({"stores"}).where({id = staff.store_id}).first({}).exec("base")
-if storeRes.err ~= nil or next(storeRes.res) == nil then
-    ctx.json(400, {msg = "所属门店不存在"})
+-- 2. 美团酒店名称查重：已被其他门店占用即报错
+local hotelRes = state.orm().table({"stores"}).where({mt_hotel_name = hotelName}).first({}).exec("base")
+if hotelRes.err == nil and type(hotelRes.res) == "table" and next(hotelRes.res) ~= nil then
+    ctx.json(400, {msg = "该美团酒店名称已绑定其他门店"})
     return
 end
-local store = storeRes.res[1] or storeRes.res
 
--- 3. 写入美团酒店名称绑定（覆盖式，支持换绑）
+-- 3. 密码哈希（argon2id）
+local hash, err = state.password_encode(password)
+if hash == false or hash == nil then
+    ctx.json(500, {msg = "密码加密失败: " .. tostring(err)})
+    return
+end
+
+-- 4. 新建门店（code 随机生成，撞唯一约束则重试）
+local store
+for _ = 1, 3 do
+    local code = "s" .. common.short_token()
+    local dup = state.orm().table({"stores"}).where({code = code}).first({}).exec("base", false)
+    if dup.err == nil and (dup.res == nil or next(dup.res) == nil) then
+        local created = state.orm().table({"stores"}).create({
+            name = hotelName,
+            code = code,
+            mt_hotel_name = hotelName
+        }).exec("base")
+        if created.err == nil then
+            store = created.res
+            break
+        end
+    end
+end
+if store == nil then
+    ctx.json(500, {msg = "门店创建失败"})
+    return
+end
+
+-- 5. 新建门店账号（店主，manager）
+local staffRes = state.orm().table({"staff"}).create({
+    store_id = store.id,
+    phone = phone,
+    nickname = "店长",
+    role = "manager",
+    password_hash = hash
+}).exec("base")
+if staffRes.err ~= nil then
+    ctx.json(500, {msg = "门店账号创建失败: " .. tostring(staffRes.err)})
+    return
+end
+local staff = staffRes.res
+
+-- 6. 回写 stores.staff_id（门店 ↔ 店主账号）
 local upd = state.orm().table({"stores"}).where({id = store.id}).update({
-    mt_hotel_name = hotelName,
+    staff_id = staff.id,
     updated_at = os.date("%Y-%m-%d %H:%M:%S")
 }).exec("base")
 if upd.err ~= nil then
-    ctx.json(500, {msg = "绑定写入失败: " .. tostring(upd.err)})
+    ctx.json(500, {msg = "门店账号关联失败: " .. tostring(upd.err)})
     return
 end
 
 ctx.json(200, {data = {
     store = {id = store.id, name = store.name, code = store.code, mt_hotel_name = hotelName},
-    staff = {id = staff.id, phone = staff.phone, nickname = staff.nickname}
+    staff = {id = staff.id, phone = phone}
 }})

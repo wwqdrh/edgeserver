@@ -1,8 +1,29 @@
--- 功能：v1 回滚脚本：删除四张表及索引
-DROP INDEX IF EXISTS idx_refunds_order_id;
-DROP INDEX IF EXISTS idx_orders_status;
+-- 功能：回滚脚本：删除全部业务表及索引
+DROP INDEX IF EXISTS idx_stores_staff;
+DROP INDEX IF EXISTS idx_staff_store;
+DROP INDEX IF EXISTS idx_room_types_store;
+DROP INDEX IF EXISTS idx_room_types_ext;
+DROP INDEX IF EXISTS idx_rooms_store;
+DROP INDEX IF EXISTS idx_orders_store;
 DROP INDEX IF EXISTS idx_orders_room_dates;
+DROP INDEX IF EXISTS idx_orders_status;
+DROP INDEX IF EXISTS idx_refunds_order_id;
+DROP INDEX IF EXISTS idx_refunds_store;
+DROP INDEX IF EXISTS idx_verifications_store;
+DROP INDEX IF EXISTS idx_verifications_order;
+DROP INDEX IF EXISTS idx_mt_rooms_store;
+DROP INDEX IF EXISTS idx_mt_goods_store;
+DROP INDEX IF EXISTS idx_mt_goods_room;
+DROP INDEX IF EXISTS idx_mt_room_daily_date;
+DROP INDEX IF EXISTS idx_mt_goods_daily_date;
+DROP TABLE IF EXISTS mt_goods_daily;
+DROP TABLE IF EXISTS mt_room_daily;
+DROP TABLE IF EXISTS mt_goods;
+DROP TABLE IF EXISTS mt_room_types;
+DROP TABLE IF EXISTS order_verifications;
 DROP TABLE IF EXISTS refunds;
 DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS rooms;
 DROP TABLE IF EXISTS room_types;
+DROP TABLE IF EXISTS stores;
+DROP TABLE IF EXISTS staff;
