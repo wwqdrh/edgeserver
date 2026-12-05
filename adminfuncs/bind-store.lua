@@ -9,9 +9,13 @@ local state = require("state")
 local common = require("common")
 
 local params = ctx.req("params") or {}
-local phone = tostring(params.phone or "")
-local password = tostring(params.password or "")
-local hotelName = tostring(params.hotelName or "")
+
+-- 首尾空格清理（手机号/酒店名称防误输入，粘贴常带空格；密码保持原样）
+local function trim(s) return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+
+local phone = trim(params.phone)
+local password = params.password
+local hotelName = trim(params.hotelName)
 
 if phone == "" or password == "" or hotelName == "" then
     ctx.json(400, {msg = "phone / password / hotelName 均不能为空"})

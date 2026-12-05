@@ -13,9 +13,12 @@
 local common = require("common").bind(ctx, json)
 local arg = common.arg
 
-local phone = arg("phone")
+-- 首尾空格清理（手机号/酒店名称防误输入；密码保持原样）
+local function trim(s) return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+
+local phone = trim(arg("phone"))
 local password = arg("password")
-local hotelName = arg("hotelName")
+local hotelName = trim(arg("hotelName"))
 if phone == nil or phone == "" or password == nil or password == "" or hotelName == nil or hotelName == "" then
     ctx.json(400, {msg = "手机号、密码、美团酒店名称均必填"})
     return
