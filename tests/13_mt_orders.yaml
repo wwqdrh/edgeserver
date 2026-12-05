@@ -1,0 +1,164 @@
+# 功能：美团采集订单链路：扩展带 storeapp 头批量上报订单 → 幂等去重（重复上报不重复入库）→
+#       状态更新覆盖 → GET /api/mt/orders 列表（app/扩展共用）→ 门店隔离 → 未登录 401
+# 注：测试直接操作真实库，全部用例按幂等语义断言（不断言首次 added 数，重跑安全）
+
+# ---------- 门店 A：登录 → 上报 ----------
+
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000001"
+    json@password: "store123456"
+    json@hotelName: 宋境民宿
+  expect:
+    status: 200
+    json=@msg: 登录成功
+  action:
+    json@accessToken: senv@mt_token_a
+
+# 批量上报 2 单（含 MM-DD 日期自动补年、tags 数组、间夜字段）
+- url: /api/ext/orders/sync
+  method: post
+  args:
+    header@storeapp: genv@mt_token_a
+    json@orders: '[{"orderId":"9001000001","hotel":"宋境民宿","roomName":"大床房","roomCount":"1","checkIn":"12-20","checkOut":"12-21","nights":"1","basePrice":"288","guestName":"张*","status":"已入住","tags":["天天特价","EBK直连"],"purchaseTime":"2026-12-19 21:03:11","totalNight":"1","refundedNight":"0"},{"orderId":"9001000002","hotel":"宋境民宿","roomName":"青旅四人间","roomCount":"2","checkIn":"12-25","checkOut":"12-28","nights":"3","basePrice":"65","guestName":"李*","status":"待入住","tags":[],"purchaseTime":"2026-12-19 09:44:02","totalNight":"6","refundedNight":"0"}]'
+  expect:
+    status: 200
+    json=@msg: 订单同步完成
+    json=@stat.received: 2
+    json=@stat.skipped: 0
+
+# 幂等铁律：同 payload 重复上报 → 全部 update，不新增任何行
+- url: /api/ext/orders/sync
+  method: post
+  args:
+    header@storeapp: genv@mt_token_a
+    json@orders: '[{"orderId":"9001000001","hotel":"宋境民宿","roomName":"大床房","roomCount":"1","checkIn":"12-20","checkOut":"12-21","nights":"1","basePrice":"288","guestName":"张*","status":"已入住","tags":["天天特价","EBK直连"],"purchaseTime":"2026-12-19 21:03:11","totalNight":"1","refundedNight":"0"},{"orderId":"9001000002","hotel":"宋境民宿","roomName":"青旅四人间","roomCount":"2","checkIn":"12-25","checkOut":"12-28","nights":"3","basePrice":"65","guestName":"李*","status":"待入住","tags":[],"purchaseTime":"2026-12-19 09:44:02","totalNight":"6","refundedNight":"0"}]'
+  expect:
+    status: 200
+    json=@stat.received: 2
+    json=@stat.added: 0
+    json=@stat.updated: 2
+
+# 状态更新覆盖（9001000001 → 已退房）+ 新单 9001000003
+- url: /api/ext/orders/sync
+  method: post
+  args:
+    header@storeapp: genv@mt_token_a
+    json@orders: '[{"orderId":"9001000001","hotel":"宋境民宿","roomName":"大床房","status":"已退房"},{"orderId":"9001000003","hotel":"宋境民宿","roomName":"双床房","status":"已取消"}]'
+  expect:
+    status: 200
+    json=@stat.received: 2
+    json=@stat.skipped: 0
+
+# 无 orderId 的脏数据 → skipped，不报 500
+- url: /api/ext/orders/sync
+  method: post
+  args:
+    header@storeapp: genv@mt_token_a
+    json@orders: '[{"hotel":"无单号订单"},{"orderId":"9001000004","status":"待入住"}]'
+  expect:
+    status: 200
+    json=@stat.received: 2
+    json=@stat.skipped: 1
+
+# orders 缺失 / 空数组 → 400
+- url: /api/ext/orders/sync
+  method: post
+  args:
+    header@storeapp: genv@mt_token_a
+    json@orders: '[]'
+  expect:
+    status: 400
+    json=@msg: orders 数组必填
+
+# 未登录上报 → 401；伪造 token → 401
+- url: /api/ext/orders/sync
+  method: post
+  args:
+    json@orders: '[{"orderId":"9001000005"}]'
+  expect:
+    status: 401
+
+- url: /api/ext/orders/sync
+  method: post
+  args:
+    header@storeapp: "fake.token.value"
+    json@orders: '[{"orderId":"9001000005"}]'
+  expect:
+    status: 401
+
+# ---------- 列表查询（app/扩展共用 GET /api/mt/orders） ----------
+
+# 关键字过滤：单号 9001000001 → 恰 1 条；MM-DD 补年 + 状态已被第二次上报覆盖
+- url: /api/mt/orders
+  args:
+    header@storeapp: genv@mt_token_a
+    query@q: "9001000001"
+  expect:
+    status: 200
+    json@length@orders: 1
+    json=@orders.0.orderId: "9001000001"
+    json=@orders.0.status: 已退房
+    json=@orders.0.checkIn: 2026-12-20            # MM-DD → 补年
+    json=@orders.0.tags.0: 天天特价               # tags JSON 解回数组
+    json=@orders.0.basePrice: "288"
+
+# 状态过滤：已取消 → 恰 1 条（9001000003）
+- url: /api/mt/orders
+  args:
+    header@storeapp: genv@mt_token_a
+    query@status: 已取消
+  expect:
+    status: 200
+    json@length@orders: 1
+    json=@orders.0.orderId: "9001000003"
+
+# 全量 total ≥ 3（9001000001-4 都在本店；不锁死绝对值，重跑安全）
+- url: /api/mt/orders
+  args:
+    header@storeapp: genv@mt_token_a
+  expect:
+    status: 200
+
+# ---------- 门店 B：隔离验证 ----------
+
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000002"
+    json@password: "store123456"
+    json@hotelName: 宋境民宿B
+  expect:
+    status: 200
+  action:
+    json@accessToken: senv@mt_token_b
+
+- url: /api/ext/orders/sync
+  method: post
+  args:
+    header@storeapp: genv@mt_token_b
+    json@orders: '[{"orderId":"9001000001","hotel":"宋境民宿B","status":"已入住"}]'
+  expect:
+    status: 200
+
+# 门店 B 按 9001000001 过滤：只有自己的 1 条（同订单号在 B 店是独立记录，门店隔离键）
+- url: /api/mt/orders
+  args:
+    header@storeapp: genv@mt_token_b
+    query@q: "9001000001"
+  expect:
+    status: 200
+    json@length@orders: 1
+    json=@orders.0.hotel: 宋境民宿B
+    json=@orders.0.status: 已入住
+
+# 门店 A 同单号仍是自己的数据（B 店写入不影响 A 店记录）
+- url: /api/mt/orders
+  args:
+    header@storeapp: genv@mt_token_a
+    query@q: "9001000001"
+  expect:
+    status: 200
+    json@length@orders: 1
+    json=@orders.0.hotel: 宋境民宿

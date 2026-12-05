@@ -186,6 +186,32 @@ CREATE TABLE IF NOT EXISTS mt_goods_daily (
     UNIQUE(store_id, goods_id, date)
 );
 
+-- 美团采集订单快照（键 = store_id + ext_order_id，幂等 upsert 天然去重）
+-- 字段与扩展 content.js 解析结果一一对应；check_in/check_out 存 YYYY-MM-DD
+-- （扩展采集为 MM-DD，上报时自动补年；跨年退宿按「离店<入住则加一年」兜底）
+CREATE TABLE IF NOT EXISTS mt_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id INTEGER NOT NULL,
+    ext_order_id TEXT NOT NULL,               -- 美团订单号
+    hotel TEXT DEFAULT '',
+    room_name TEXT DEFAULT '',
+    room_count INTEGER NULL,                  -- 间数
+    cancel_policy TEXT DEFAULT '',
+    check_in TEXT DEFAULT '',                 -- YYYY-MM-DD
+    check_out TEXT DEFAULT '',                -- YYYY-MM-DD
+    nights INTEGER NULL,
+    base_price REAL NULL,                     -- 底价
+    guest_name TEXT DEFAULT '',               -- 顾客（脱敏姓名）
+    status TEXT DEFAULT '',
+    tags TEXT DEFAULT '[]',                   -- JSON 数组：天天特价/EBK直连等
+    purchase_time TEXT DEFAULT '',            -- YYYY-MM-DD HH:MM:SS
+    total_night INTEGER NULL,                 -- 预订总间夜
+    refunded_night INTEGER NULL,              -- 已退款间夜
+    first_seen_at DATETIME NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at DATETIME NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE(store_id, ext_order_id)
+);
+
 -- ==================== 6. 索引 ====================
 CREATE INDEX IF NOT EXISTS idx_room_types_store ON room_types(store_id);
 CREATE INDEX IF NOT EXISTS idx_room_types_ext ON room_types(store_id, ext_room_id);
@@ -202,6 +228,8 @@ CREATE INDEX IF NOT EXISTS idx_mt_goods_store ON mt_goods(store_id);
 CREATE INDEX IF NOT EXISTS idx_mt_goods_room ON mt_goods(room_type_id);
 CREATE INDEX IF NOT EXISTS idx_mt_room_daily_date ON mt_room_daily(store_id, date);
 CREATE INDEX IF NOT EXISTS idx_mt_goods_daily_date ON mt_goods_daily(store_id, date);
+CREATE INDEX IF NOT EXISTS idx_mt_orders_store ON mt_orders(store_id);
+CREATE INDEX IF NOT EXISTS idx_mt_orders_purchase ON mt_orders(store_id, purchase_time DESC);
 
 -- ==================== 7. 种子数据 ====================
 -- 演示门店（staff_id 在账号插入后回写）
