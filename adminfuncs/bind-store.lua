@@ -1,6 +1,6 @@
 -- @desc 门店注册（superadmin 服务函数）：手机号 + 密码 + 美团酒店名称 开店
 --       注册校验：手机号已注册 → 报错；美团酒店名称已被其他门店占用 → 报错
---       未注册则新建门店 + 门店账号（staff.store_id 归属门店，stores.staff_id 记录店主账号）
+--       未注册则新建门店 + 店主账号（stores.staff_id 记录店主账号，单边绑定）
 -- @param phone string 门店账号手机号（全局唯一）
 -- @param password string 门店账号密码（明文传入，argon2id 落库，不回传）
 -- @param hotelName string 美团酒店名称（登录三要素之一，全局唯一；登录须传一致值）
@@ -65,9 +65,8 @@ if store == nil then
     return
 end
 
--- 5. 新建门店账号（店主，manager）
+-- 5. 新建门店账号（店主，manager；staff 表不存 store_id，归属由 stores.staff_id 表达）
 local staffRes = state.orm().table({"staff"}).create({
-    store_id = store.id,
     phone = phone,
     nickname = "店长",
     role = "manager",

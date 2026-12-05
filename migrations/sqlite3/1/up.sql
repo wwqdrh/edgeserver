@@ -11,7 +11,6 @@
 -- phone 全局唯一（登录按手机号定位门店账号，无需门店选择）
 CREATE TABLE IF NOT EXISTS staff (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    store_id INTEGER NOT NULL,
     phone TEXT NOT NULL UNIQUE,
     nickname TEXT NOT NULL DEFAULT '',
     role TEXT NOT NULL DEFAULT 'staff' CHECK(role IN ('staff', 'manager')),
@@ -31,7 +30,7 @@ CREATE TABLE IF NOT EXISTS stores (
     updated_at DATETIME NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_staff_store ON staff(store_id);
+-- 门店归属单边绑定：stores.staff_id 指向店主账号（staff 表不存 store_id）
 CREATE INDEX IF NOT EXISTS idx_stores_staff ON stores(staff_id);
 
 -- ==================== 2. 房型与房间 ====================
@@ -238,9 +237,9 @@ INSERT INTO stores (id, name, code, mt_hotel_name) VALUES
     (2, '演示门店B', 'demo-b', '宋境民宿B');
 
 -- 种子门店管理员（[[password]] 前缀由迁移器转 argon2id，明文密码 store123456）
-INSERT INTO staff (id, store_id, phone, nickname, role, password_hash) VALUES
-    (1, 1, '13800000001', '门店管理员', 'manager', '[[password]]store123456'),
-    (2, 2, '13800000002', 'B店管理员', 'manager', '[[password]]store123456');
+INSERT INTO staff (id, phone, nickname, role, password_hash) VALUES
+    (1, '13800000001', '门店管理员', 'manager', '[[password]]store123456'),
+    (2, '13800000002', 'B店管理员', 'manager', '[[password]]store123456');
 
 UPDATE stores SET staff_id = 1 WHERE id = 1;
 UPDATE stores SET staff_id = 2 WHERE id = 2;

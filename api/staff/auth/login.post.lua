@@ -36,10 +36,10 @@ if not state.password_check(password, staff.password_hash) then
     return
 end
 
--- 门店须为启用状态
-local storeRes = state.orm().table({"stores"}).where({id = staff.store_id}).first({}).exec("base")
+-- 门店归属：stores.staff_id = 店主账号外键（staff 表不存 store_id，单边绑定）
+local storeRes = state.orm().table({"stores"}).where({staff_id = staff.id}).first({}).exec("base")
 if storeRes.err ~= nil or next(storeRes.res) == nil then
-    ctx.json(400, {msg = "所属门店不存在"})
+    ctx.json(400, {msg = "该账号未关联门店，请联系站长"})
     return
 end
 local store = storeRes.res[1] or storeRes.res
@@ -64,7 +64,7 @@ local tokenData, err = ctx.middleware("jwt", "token", {
         sub = staff.id,                 -- audit 中间件从 claims.user.sub 提取操作者 uid
         nickname = staff.nickname,
         role = staff.role,
-        store_id = staff.store_id,      -- ★ 租户身份：tenant 中间件读取此字段
+        store_id = store.id,            -- ★ 租户身份：tenant 中间件读取此字段
         store_name = store.name
     }
 })
