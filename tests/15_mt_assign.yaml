@@ -1,0 +1,282 @@
+# 功能：美团订单自动分房链路：手工新增/采集订单 → 按房型匹配 + 空房推算自动分配 →
+#       占用订单落库（防超卖，空间不足整单拒绝）→ 青旅房按床位分配 → 房型未匹配报错 →
+#       美团取消联动释放房间（释放后可再分配）→ 单量/全量 assign 幂等
+# 前置：测试库由迁移+种子重建（13 号用例先行，会给门店 A 留一条 9001000001 大床房 12-20→12-21）
+# 注：本文件大床房占用统一用 2027-01-10→11 独立时段，不与 13 残留时段交叉
+
+# ---------- 登录门店 A ----------
+
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000001"
+    json@password: "store123456"
+    json@hotelName: 宋境民宿
+  expect:
+    status: 200
+    json=@msg: 登录成功
+  action:
+    json@accessToken: senv@as_token_a
+
+# ---------- 手工新增即自动分房：大床房 4 间依次分满 ----------
+
+# 第 1 单 → 101（楼层+房号升序首选）
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "9001500001"
+    json@roomName: "大床房"
+    json@roomCount: 1
+    json@checkIn: "2027-01-10"
+    json@checkOut: "2027-01-11"
+    json@basePrice: 388
+    json@guestName: 张三
+    json@status: 已确定
+  expect:
+    status: 200
+    json=@assignment.ok: true
+    json=@assignment.action: created
+    json=@assignment.rooms.0: "101"
+
+# 第 2 单 → 104（101 已被第 1 单占用）
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "9001500002"
+    json@roomName: "大床房"
+    json@checkIn: "2027-01-10"
+    json@checkOut: "2027-01-11"
+    json@status: 已确定
+  expect:
+    status: 200
+    json=@assignment.action: created
+    json=@assignment.rooms.0: "104"
+
+# 第 3 单 → 201；第 4 单 → 301（种子大床房共 4 间：101/104/201/301）
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "9001500003"
+    json@roomName: "大床房"
+    json@checkIn: "2027-01-10"
+    json@checkOut: "2027-01-11"
+    json@status: 已确定
+  expect:
+    status: 200
+    json=@assignment.rooms.0: "201"
+
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "9001500004"
+    json@roomName: "大床房"
+    json@checkIn: "2027-01-10"
+    json@checkOut: "2027-01-11"
+    json@status: 已确定
+  expect:
+    status: 200
+    json=@assignment.rooms.0: "301"
+
+# 第 5 单：大床房已满 → 整单拒绝（防超卖核心断言）
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "9001500005"
+    json@roomName: "大床房"
+    json@checkIn: "2027-01-10"
+    json@checkOut: "2027-01-11"
+    json@status: 已确定
+  expect:
+    status: 200
+    json=@assignment.ok: false
+    json=@assignment.reason: 该时段「大床房」仅剩 0 个可订单元（需要 1 个）
+
+# ---------- 青旅房按床位分配 ----------
+
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "9001500006"
+    json@roomName: "青旅四人间"
+    json@roomCount: 2
+    json@checkIn: "2027-01-10"
+    json@checkOut: "2027-01-11"
+    json@status: 已确定
+  expect:
+    status: 200
+    json=@assignment.ok: true
+    json=@assignment.action: created
+    json=@assignment.beds.0: 床位A
+    json=@assignment.beds.1: 床位B
+
+# ---------- 房型未匹配 → 明确报错不误占 ----------
+
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "9001500007"
+    json@roomName: "海底捞套房"
+    json@checkIn: "2027-01-10"
+    json@checkOut: "2027-01-11"
+    json@status: 已确定
+  expect:
+    status: 200
+    json=@assignment.ok: false
+    json=@assignment.reason: 未匹配到本地房型：海底捞套房
+
+# ---------- 复杂房型名清洗匹配（+套餐段 / 【标签】尾缀） ----------
+
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "9001500008"
+    json@roomName: "双床房+Uboray・礼遇【巴将军85折代金券】"
+    json@checkIn: "2027-01-10"
+    json@checkOut: "2027-01-11"
+    json@status: 已确定
+  expect:
+    status: 200
+    json=@assignment.ok: true
+    json=@assignment.rooms.0: "102"
+
+# ---------- 美团取消联动释放：取消 9001500001 → 101 空出可再分配 ----------
+
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "9001500001"
+    json@status: 已取消
+  expect:
+    status: 200
+    json=@assignment.action: cancelled
+
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "9001500009"
+    json@roomName: "大床房"
+    json@checkIn: "2027-01-10"
+    json@checkOut: "2027-01-11"
+    json@status: 已确定
+  expect:
+    status: 200
+    json=@assignment.rooms.0: "101"
+
+# ---------- GET /api/mt/orders 携带 assignment 信息 ----------
+
+- url: /api/mt/orders
+  args:
+    header@storeapp: genv@as_token_a
+    query@q: "9001500001"
+  expect:
+    status: 200
+    json@length@orders: 1
+    json=@orders.0.assignment.rooms.0: "101"
+
+- url: /api/mt/orders
+  args:
+    header@storeapp: genv@as_token_a
+    query@q: "9001500006"
+  expect:
+    status: 200
+    json=@orders.0.assignment.beds.0: "303/床位A"
+
+# ---------- assign 接口：单量幂等（已分配 → skipped）+ 全量同步 ----------
+
+- url: /api/mt/orders/assign
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "9001500002"
+  expect:
+    status: 200
+    json=@data.results.0.action: skipped
+
+# 全量：9001000001（13 尾部清空后重报的唯一残留，12-20→12-21 大床房）首次分配
+#   → assigned 1；已分配的 6 单 + 其他用例残留的 9002000001 → skipped 7；
+#   failed 2：9001500005 房满 / 9001500007 未匹配
+- url: /api/mt/orders/assign
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@all: true
+  expect:
+    status: 200
+    json=@data.assigned: 1
+    json=@data.cancelled: 1
+    json=@data.failed: 2
+    json=@data.skipped: 7
+
+# ---------- 真实形态房型名：本地截断名（同步截断存储带 ... 尾） vs 美团全名+套餐段 ----------
+# 场景来源：美团采集同步的房型名过长被截断存储（如「Sonic 清晖雅境大床房（植物造景...」），
+#   而订单房名是全名+「+Uboray・礼遇【…】」追加段；须靠主体名（去括号段）前缀匹配兜底
+
+- url: /api/room-types
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@name: "Sonic 清晖雅境大床房（植物造景..."
+    json@price: 388
+  expect:
+    status: 200
+    json=@msg: 房型创建成功
+  action:
+    json@data.id: senv@rt_trunc_id
+
+- url: /api/rooms
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@room_number: "801"
+    json@floor: 8
+    json@room_type_id: genv@rt_trunc_id
+  expect:
+    status: 200
+    json=@msg: 房间创建成功
+
+# 美团全名+双重套餐追加段 → 主体名匹配截断房型 → 分到 801
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "9001500010"
+    json@roomName: "Sonic 清晖雅境大床房（植物造景丨新风系统丨零光干扰）+Uboray・礼遇【巴将军85折代金券】+Uboray・礼遇【休闲品茗】"
+    json@checkIn: "2027-01-10"
+    json@checkOut: "2027-01-11"
+    json@status: 已确定
+  expect:
+    status: 200
+    json=@assignment.ok: true
+    json=@assignment.action: created
+    json=@assignment.rooms.0: "801"
+
+# ---------- 门店隔离：B 店不分配 A 店订单 ----------
+
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000002"
+    json@password: "store123456"
+    json@hotelName: 宋境民宿B
+  expect:
+    status: 200
+  action:
+    json@accessToken: senv@as_token_b
+
+- url: /api/mt/orders/assign
+  method: post
+  args:
+    header@storeapp: genv@as_token_b
+    json@orderId: "9001500002"
+  expect:
+    status: 404

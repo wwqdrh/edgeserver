@@ -36,6 +36,42 @@ end
 
 -- 关键字过滤（ORM like 多列 or 不可用时退化为内存过滤，单店订单量有限）
 local kw = tostring(q or ""):lower()
+
+-- 已分配信息：系统占用单（订单号 MT{美团单号}[-N]）→ 美团单号索引；房间号联名
+local roomNoById = {}
+local roomsRes = state.orm().table({"rooms"}).where({store_id = sid}).find({}).exec("base", false)
+if roomsRes.err == nil then
+    for _, r in ipairs(roomsRes.res or {}) do roomNoById[tostring(r.id)] = tostring(r.room_number or "") end
+end
+local linkedByExt = {}
+-- map 条件 + Lua 过滤（raw where 有跨查询状态泄漏，勿用）
+local linkedRes = state.orm().table({"orders"})
+    .where({store_id = sid}).find({}).exec("base", false)
+if linkedRes.err == nil then
+    for _, o in ipairs(linkedRes.res or {}) do
+        if tostring(o.order_no or ""):sub(1, 2) == "MT" then
+        -- 订单号约定 MT{美团单号}[-N]；美团单号本身可含「-」（手工单），剥掉末尾 -N 后缀还原
+        local rest = o.order_no:match("^MT(.+)$")
+        local ext = rest and (rest:match("^(.+)%-%d+$") or rest) or nil
+        if ext ~= nil then
+            local a = linkedByExt[ext]
+            if a == nil then
+                a = { rooms = {}, beds = {}, status = o.status, orderIds = {} }
+                linkedByExt[ext] = a
+            end
+            a.orderIds[#a.orderIds + 1] = o.id
+            local rn = roomNoById[tostring(o.room_id)] or tostring(o.room_id)
+            if o.unit == "bed" then
+                local shown = rn .. (o.bed_name ~= nil and o.bed_name ~= "" and ("/" .. o.bed_name) or "")
+                a.beds[#a.beds + 1] = shown
+            else
+                a.rooms[#a.rooms + 1] = rn
+            end
+        end
+        end
+    end
+end
+
 local orders = {}
 local total = 0
 for _, row in ipairs(res.res or {}) do
@@ -60,7 +96,8 @@ for _, row in ipairs(res.res or {}) do
         totalNight = row.total_night,
         refundedNight = row.refunded_night,
         firstSeenAt = row.first_seen_at,
-        updatedAt = row.updated_at
+        updatedAt = row.updated_at,
+        assignment = linkedByExt[tostring(row.ext_order_id or "")] or nil
     }
     total = total + 1
     if kw ~= "" then

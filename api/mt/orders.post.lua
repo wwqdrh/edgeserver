@@ -19,6 +19,7 @@
 -- tags=mt-sync
 
 local common = require("common").bind(ctx, json)
+local mtassign = require("mtassign")
 local sid = common.store()
 if sid == nil then return end
 sid = tonumber(sid)
@@ -126,9 +127,19 @@ else
     row = created.res
 end
 
+-- 自动分房：按房型 + 当前空房推算分配并写入占用订单（best-effort，失败不影响订单本身）
+local assignment = mtassign.assignOne(row, sid, state.orm(), json)
+
 ctx.json(200, {
     msg = exists and "订单已更新" or "订单已创建",
     created = not exists,
+    assignment = {
+        ok = assignment.ok,
+        action = assignment.action,
+        rooms = assignment.rooms,
+        beds = assignment.beds,
+        reason = assignment.reason or ""
+    },
     order = {
         orderId = row.ext_order_id,
         roomName = row.room_name or "",
