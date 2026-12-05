@@ -162,3 +162,49 @@
     status: 200
     json@length@orders: 1
     json=@orders.0.hotel: 宋境民宿
+
+# ---------- 清空订单（POST /api/mt/orders/clear）：清库 → 完全重新拉取 ----------
+
+# 未登录清空 → 401
+- url: /api/mt/orders/clear
+  method: post
+  expect:
+    status: 401
+
+# 门店 A 清空本店全部订单
+- url: /api/mt/orders/clear
+  method: post
+  args:
+    header@storeapp: genv@mt_token_a
+  expect:
+    status: 200
+    json=@msg: 订单已清空
+
+# 清空后列表为空
+- url: /api/mt/orders
+  args:
+    header@storeapp: genv@mt_token_a
+  expect:
+    status: 200
+    json@length@orders: 0
+
+# 门店隔离：B 店订单不受 A 店清空影响
+- url: /api/mt/orders
+  args:
+    header@storeapp: genv@mt_token_b
+    query@q: "9001000001"
+  expect:
+    status: 200
+    json@length@orders: 1
+    json=@orders.0.hotel: 宋境民宿B
+
+# 清空后重新上报（模拟完全重新拉取全量）→ 重新入库（每轮 added=1，重跑安全）
+- url: /api/ext/orders/sync
+  method: post
+  args:
+    header@storeapp: genv@mt_token_a
+    json@orders: '[{"orderId":"9001000001","hotel":"宋境民宿","roomName":"大床房","status":"已退房","checkIn":"12-20","checkOut":"12-21","nights":"1","basePrice":"288","purchaseTime":"2026-12-19 21:03:11"}]'
+  expect:
+    status: 200
+    json=@stat.added: 1
+    json=@stat.updated: 0
