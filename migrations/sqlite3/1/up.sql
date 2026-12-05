@@ -33,6 +33,18 @@ CREATE TABLE IF NOT EXISTS stores (
 -- 门店归属单边绑定：stores.staff_id 指向店主账号（staff 表不存 store_id）
 CREATE INDEX IF NOT EXISTS idx_stores_staff ON stores(staff_id);
 
+-- 账号 ↔ 门店 多店绑定（一个手机号账号可绑定多家酒店，登录后可切换）
+-- stores.staff_id 仍表示「店主」（注册开店时的账号）；普通绑定关系全在本表
+CREATE TABLE IF NOT EXISTS staff_stores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    staff_id INTEGER NOT NULL,
+    store_id INTEGER NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE(staff_id, store_id)
+);
+CREATE INDEX IF NOT EXISTS idx_staff_stores_staff ON staff_stores(staff_id);
+CREATE INDEX IF NOT EXISTS idx_staff_stores_store ON staff_stores(store_id);
+
 -- ==================== 2. 房型与房间 ====================
 CREATE TABLE IF NOT EXISTS room_types (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -243,6 +255,9 @@ INSERT INTO staff (id, phone, nickname, role, password_hash) VALUES
 
 UPDATE stores SET staff_id = 1 WHERE id = 1;
 UPDATE stores SET staff_id = 2 WHERE id = 2;
+
+-- 种子绑定关系（账号 ↔ 门店）
+INSERT INTO staff_stores (staff_id, store_id) VALUES (1, 1), (2, 2);
 
 -- 房型 id 映射：1=大床房 2=双床房 3=商务房 4=豪华套房 5=家庭房 6=青旅四人间 7=青旅六人间
 INSERT INTO room_types (store_id, name, price, capacity, description) VALUES

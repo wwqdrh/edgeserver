@@ -1,5 +1,6 @@
 -- 功能：回滚脚本：删除全部业务表及索引
 DROP INDEX IF EXISTS idx_stores_staff;
+DROP TABLE IF EXISTS staff_stores;
 DROP INDEX IF EXISTS idx_room_types_store;
 DROP INDEX IF EXISTS idx_room_types_ext;
 DROP INDEX IF EXISTS idx_rooms_store;

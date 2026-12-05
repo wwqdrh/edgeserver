@@ -1,5 +1,6 @@
-# 功能：门店账号登录（三要素：手机号 + 密码 + 美团酒店名称）：A/B 店 token 提取（senv 供后续模块 genv 引用）、
-#       错误密码 400、酒店名称不匹配 400、要素缺失 400、未登录/伪造 token 401
+# 功能：门店账号登录（两要素 App / 三要素扩展）：A/B 店 token 提取（senv 供后续模块 genv 引用）、
+#       错误密码 400、酒店名称不匹配 400、绑定门店列表、切换门店（未绑定 403 / 换签成功）、
+#       未登录/伪造 token 401
 - url: /api/staff/auth/login
   method: post
   args:
@@ -44,14 +45,51 @@
   expect:
     status: 400
     json=@msg: 美团酒店名称不匹配
+# 两要素登录（App 模式）：默认第一个启用门店，响应带绑定门店列表
 - url: /api/staff/auth/login
   method: post
   args:
     json@phone: "13800000001"
     json@password: store123456
   expect:
-    status: 400
-    json=@msg: 手机号、密码、美团酒店名称均必填
+    status: 200
+    json=@msg: 登录成功
+    json=@store.name: 演示门店
+    json@length@stores: 1
+    json=@stores.0.name: 演示门店
+
+# 绑定门店列表（右上角切换酒店数据源）：含 current 标记
+- url: /api/staff/auth/stores
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@msg: 查询成功
+    json@length@data.stores: 1
+    json=@data.stores.0.id: 1
+    json=@data.stores.0.current: true
+
+# 切换门店：未绑定的门店 → 403
+- url: /api/staff/auth/switch-store
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@storeId: 2
+  expect:
+    status: 403
+    json=@msg: 该账号未绑定此门店
+
+# 切换门店：绑定内的门店 → 换签成功（claims 指向门店 1）
+- url: /api/staff/auth/switch-store
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@storeId: 1
+  expect:
+    status: 200
+    json=@msg: 切换成功
+    json=@store.name: 演示门店
 - url: /api/room-types
   method: get
   expect:
