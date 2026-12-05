@@ -62,7 +62,7 @@ if linkedRes.err == nil then
             a.orderIds[#a.orderIds + 1] = o.id
             local rn = roomNoById[tostring(o.room_id)] or tostring(o.room_id)
             if o.unit == "bed" then
-                local shown = rn .. (o.bed_name ~= nil and o.bed_name ~= "" and ("/" .. o.bed_name) or "")
+                local shown = rn .. (o.bed_name ~= nil and o.bed_name ~= "" and ("-" .. o.bed_name) or "")
                 a.beds[#a.beds + 1] = shown
             else
                 a.rooms[#a.rooms + 1] = rn

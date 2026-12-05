@@ -4,9 +4,10 @@
 --   {"name": "json@name", "type": "string"},
 --   {"name": "json@price", "type": "number"},
 --   {"name": "json@capacity", "type": "int"},
---   {"name": "json@description", "type": "string"}
+--   {"name": "json@description", "type": "string"},
+--   {"name": "json@mode", "type": "string"}
 -- ]
--- description=更新本门店房型字段（name/price/capacity/description，部分更新）
+-- description=更新本门店房型字段（name/price/capacity/description/mode，部分更新）
 -- tags=room-type
 
 local common = require("common").bind(ctx, json)
@@ -39,6 +40,7 @@ end
 if (arg("price") ~= nil) then updates[#updates + 1] = {price = tonumber(arg("price")) or 0} end
 if (arg("capacity") ~= nil) then updates[#updates + 1] = {capacity = tonumber(arg("capacity")) or 2} end
 if (arg("description") ~= nil) then updates[#updates + 1] = {description = arg("description") or ""} end
+if (arg("mode") ~= nil) then updates[#updates + 1] = {mode = arg("mode") == "bed" and "bed" or "room"} end
 
 if #updates == 0 then
     ctx.json(200, {msg = "未修改任何字段", data = row.res[1]})

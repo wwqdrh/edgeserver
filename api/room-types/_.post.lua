@@ -4,9 +4,10 @@
 --   {"name": "json@name", "type": "string"},
 --   {"name": "json@price", "type": "number", "default": 0},
 --   {"name": "json@capacity", "type": "int", "default": 2},
---   {"name": "json@description", "type": "string", "default": ""}
+--   {"name": "json@description", "type": "string", "default": ""},
+--   {"name": "json@mode", "type": "string", "default": "room"}
 -- ]
--- description=创建房型（name 必填且门店内不可重复）
+-- description=创建房型（name 必填且门店内不可重复；mode=room 整房 / bed 床位房）
 -- tags=room-type
 
 local common = require("common").bind(ctx, json)
@@ -35,6 +36,8 @@ end
 local price = tonumber(arg("price")) or 0
 local capacity = tonumber(arg("capacity")) or 2
 local description = arg("description") or ""
+-- 预订方式：bed=床位房（按床位预订），其余一律按整房处理
+local mode = arg("mode") == "bed" and "bed" or "room"
 
 local res = state.orm()
     .table({"room_types"})
@@ -43,7 +46,8 @@ local res = state.orm()
         name = name,
         price = price,
         capacity = capacity,
-        description = description
+        description = description,
+        mode = mode
     }})
     .exec("base")
 

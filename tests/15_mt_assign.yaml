@@ -189,7 +189,7 @@
     query@q: "9001500006"
   expect:
     status: 200
-    json=@orders.0.assignment.beds.0: "303/床位A"
+    json=@orders.0.assignment.beds.0: "303-床位A"
 
 # ---------- assign 接口：单量幂等（已分配 → skipped）+ 全量同步 ----------
 

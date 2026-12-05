@@ -16,6 +16,8 @@
     json=@data.6.name: 青旅六人间
     json=@data.6.price: 55
     json=@data.6.capacity: 6
+    json=@data.6.mode: bed
+    json=@data.0.mode: room
 - url: /api/room-types
   method: post
   args:
@@ -74,6 +76,38 @@
   args:
     header@storeapp: genv@user_token
     uri@id: genv@rt_x_id
+  expect:
+    status: 200
+    json=@msg: 房型删除成功
+- url: /api/room-types
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@name: 测试八人间
+    json@price: 45
+    json@capacity: 8
+    json@mode: bed
+  expect:
+    status: 200
+    json=@msg: 房型创建成功
+    json=@data.name: 测试八人间
+    json=@data.mode: bed
+  action:
+    json@data.id: senv@rt_bed_id
+- url: /api/room-types/:id
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@rt_bed_id
+    json@mode: room
+  expect:
+    status: 200
+    json=@data.mode: room
+- url: /api/room-types/:id
+  method: delete
+  args:
+    header@storeapp: genv@user_token
+    uri@id: genv@rt_bed_id
   expect:
     status: 200
     json=@msg: 房型删除成功
