@@ -82,12 +82,13 @@ for _ = 1, 3 do
     local dup = state.orm().table({"stores"}).where({code = code}).first({}).exec("base", false)
     if dup.err == nil and (dup.res == nil or next(dup.res) == nil) then
         if staffCreated then
-            -- 先建账号再建店（店主外键需要 staff.id）
+            -- 先建账号再建店（店主外键需要 staff.id）；新账号默认 7 天试用期
             local staffRes = state.orm().table({"staff"}).create({
                 phone = phone,
                 nickname = "店长",
                 role = "manager",
-                password_hash = hash
+                password_hash = hash,
+                expires_at = os.date("%Y-%m-%d %H:%M:%S", os.time() + 7 * 86400)
             }).exec("base")
             if staffRes.err ~= nil then
                 ctx.json(500, {msg = "门店账号创建失败: " .. tostring(staffRes.err)})

@@ -53,6 +53,7 @@ for _, row in ipairs(res.res or {}) do
         nights = row.nights,
         basePrice = row.base_price ~= nil and tostring(row.base_price) or "",
         guestName = row.guest_name or "",
+        guestPhone = row.guest_phone or "",
         status = row.status or "",
         tags = tags,
         purchaseTime = row.purchase_time or "",

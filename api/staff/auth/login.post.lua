@@ -123,6 +123,7 @@ ctx.json(200, {
     accessToken = tokenData.token,
     refreshToken = tokenData.refreshToken,
     staff = {id = staff.id, nickname = staff.nickname, role = staff.role, phone = staff.phone},
+    accountExpiresAt = staff.expires_at,    -- 账号有效期（NULL=永久；前端据此拦截待激活页）
     store = {id = store.id, name = store.name, code = store.code, mtHotelName = store.mt_hotel_name},
     stores = briefs
 })

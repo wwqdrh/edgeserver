@@ -11,6 +11,14 @@ if user == nil then
     return
 end
 
+-- 账号有效期（NULL=永久）
+local staffRes = state.orm().table({"staff"}).where({id = user.id}).first({}).exec("base")
+local expiresAt = nil
+if staffRes.err == nil and next(staffRes.res or {}) ~= nil then
+    local s = staffRes.res[1] or staffRes.res
+    expiresAt = s.expires_at
+end
+
 local storeRes = state.orm().table({"stores"}).where({id = user.store_id}).first({}).exec("base")
 local store = nil
 if storeRes.err == nil and next(storeRes.res) ~= nil then
@@ -22,6 +30,7 @@ ctx.json(200, {
     msg = "查询成功",
     data = {
         staff = {id = user.id, nickname = user.nickname, role = user.role},
+        accountExpiresAt = expiresAt,
         store = store
     }
 })

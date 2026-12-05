@@ -1,0 +1,138 @@
+# 功能：账号试用/激活链路 + 手工新增美团订单：
+#       登录响应带 accountExpiresAt → 激活码兑换（一次性消费，延长 staff.expires_at）→
+#       已用码/无效码/未登录拒绝 → 手工新增美团订单（订单号必填、日期补年、晚数推算、upsert 幂等）
+# 注：superadmin 服务函数（gen-license/renew-license/list-license）因测试框架无法传嵌套
+#     params 参数，不在 yaml 覆盖，已在开发库 curl 验证（生成/续约正负 delta/列表均通过）。
+#     激活码使用迁移内置种子 SEED-TEST-0001/0002（--test 独立测试库每次重建，重跑安全）。
+
+# ---------- 门店 A 登录 ----------
+
+- url: /api/staff/auth/login
+  method: post
+  args:
+    json@phone: "13800000001"
+    json@password: store123456
+  expect:
+    status: 200
+    json=@msg: 登录成功
+  action:
+    json@accessToken: senv@lic_token_a
+
+# ---------- 激活码兑换 ----------
+
+# 兑换成功：一次性消费，账号有效期顺延 1 个月（响应带新到期时间）
+- url: /api/staff/auth/activate
+  method: post
+  args:
+    header@storeapp: genv@lic_token_a
+    json@code: SEED-TEST-0001
+  expect:
+    status: 200
+    json=@msg: 激活成功
+    json=@addedMonths: 1
+
+# 同码再兑 → 400 已被使用
+- url: /api/staff/auth/activate
+  method: post
+  args:
+    header@storeapp: genv@lic_token_a
+    json@code: SEED-TEST-0001
+  expect:
+    status: 400
+    json=@msg: 该激活码已被使用
+
+# 无效码 → 400
+- url: /api/staff/auth/activate
+  method: post
+  args:
+    header@storeapp: genv@lic_token_a
+    json@code: "ZZZZ-ZZZZ-ZZZZ"
+  expect:
+    status: 400
+    json=@msg: 激活码无效，请核对后重试
+
+# 小写输入自动转大写，仍可识别（0001 已被用掉，这里用 0002 兑换 12 个月）
+- url: /api/staff/auth/activate
+  method: post
+  args:
+    header@storeapp: genv@lic_token_a
+    json@code: "seed-test-0002"
+  expect:
+    status: 200
+    json=@addedMonths: 12
+
+# 未登录兑换 → 401
+- url: /api/staff/auth/activate
+  method: post
+  args:
+    json@code: "SEED-TEST-0001"
+  expect:
+    status: 401
+
+# 空码 → 400
+- url: /api/staff/auth/activate
+  method: post
+  args:
+    header@storeapp: genv@lic_token_a
+  expect:
+    status: 400
+    json=@msg: 请输入激活码
+
+# ---------- 手工新增美团订单（POST /api/mt/orders） ----------
+
+# 订单号缺失 → 400
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@lic_token_a
+    json@roomName: 大床房
+  expect:
+    status: 400
+    json=@msg: 订单号必填
+
+# 手工创建：MM-DD 自动补年、晚数按日期差推算、手机号入库
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@lic_token_a
+    json@orderId: "9002000001"
+    json@roomName: 大床房
+    json@roomCount: 1
+    json@checkIn: "12-06"
+    json@checkOut: "12-08"
+    json@basePrice: 388
+    json@guestName: 测试顾客
+    json@guestPhone: "13912345678"
+    json@status: 已确定
+  expect:
+    status: 200
+    json=@created: true
+    json=@order.orderId: "9002000001"
+    json=@order.checkIn: 2026-12-06
+    json=@order.nights: 2
+    json=@order.guestPhone: "13912345678"
+
+# 幂等 upsert：同单号重复提交 → 覆盖不新增；未传字段保留旧值
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@lic_token_a
+    json@orderId: "9002000001"
+    json@status: 已入住
+  expect:
+    status: 200
+    json=@created: false
+    json=@msg: 订单已更新
+    json=@order.status: 已入住
+    json=@order.roomName: 大床房
+    json=@order.guestPhone: "13912345678"
+
+# 列表可见 + tags 标记「手动录入」
+- url: /api/mt/orders
+  args:
+    header@storeapp: genv@lic_token_a
+    query@q: "9002000001"
+  expect:
+    status: 200
+    json@length@orders: 1
+    json=@orders.0.tags.0: 手动录入

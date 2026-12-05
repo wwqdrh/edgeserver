@@ -57,9 +57,18 @@ if err ~= nil or tokenData == nil then
     return
 end
 
+-- 账号有效期透传（前端守卫用）
+local staffRes = state.orm().table({"staff"}).where({id = user.id}).first({}).exec("base")
+local expiresAt = nil
+if staffRes.err == nil and next(staffRes.res or {}) ~= nil then
+    local s = staffRes.res[1] or staffRes.res
+    expiresAt = s.expires_at
+end
+
 ctx.json(200, {
     msg = "切换成功",
     accessToken = tokenData.token,
     refreshToken = tokenData.refreshToken,
+    accountExpiresAt = expiresAt,
     store = {id = store.id, name = store.name, code = store.code, mtHotelName = store.mt_hotel_name}
 })

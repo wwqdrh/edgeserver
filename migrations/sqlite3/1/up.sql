@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS staff (
     nickname TEXT NOT NULL DEFAULT '',
     role TEXT NOT NULL DEFAULT 'staff' CHECK(role IN ('staff', 'manager')),
     password_hash TEXT NOT NULL,
+    expires_at TEXT NULL,                    -- 账号有效期 "YYYY-MM-DD HH:MM:SS"（NULL=永久；新注册默认 7 天试用，激活码可延长）
+                                             -- ⚠️ 必须声明 TEXT：DATETIME 列驱动读回会转成带 +8h 偏移的时间戳数值
     created_at DATETIME NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at DATETIME NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
@@ -213,6 +215,7 @@ CREATE TABLE IF NOT EXISTS mt_orders (
     nights INTEGER NULL,
     base_price REAL NULL,                     -- 底价
     guest_name TEXT DEFAULT '',               -- 顾客（脱敏姓名）
+    guest_phone TEXT DEFAULT '',              -- 顾客手机号（手工录入订单用，采集单常为空）
     status TEXT DEFAULT '',
     tags TEXT DEFAULT '[]',                   -- JSON 数组：天天特价/EBK直连等
     purchase_time TEXT DEFAULT '',            -- YYYY-MM-DD HH:MM:SS
@@ -222,6 +225,27 @@ CREATE TABLE IF NOT EXISTS mt_orders (
     updated_at DATETIME NOT NULL DEFAULT (datetime('now', 'localtime')),
     UNIQUE(store_id, ext_order_id)
 );
+
+-- ==================== 5.5 激活码（账号试用期开通） ====================
+-- 模型：管理员（superadmin）生成激活码（自带 months 时长）；账号试用到期后在待激活页
+--       输入激活码 → staff.expires_at = max(now, 原到期) + months 月，码置 used 一次性消费。
+--       superadmin 续约接口：code.months += delta（支持负号扣减）；码已使用时同步延长使用者有效期。
+CREATE TABLE IF NOT EXISTS activation_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,                -- 激活码（XXXX-XXXX-XXXX，无混淆字符集）
+    months REAL NOT NULL DEFAULT 1,           -- 兑换时长（月），支持小数；renew 可加负数
+    status TEXT NOT NULL DEFAULT 'unused' CHECK(status IN ('unused', 'used', 'disabled')),
+    note TEXT DEFAULT '',                     -- 备注（发给谁/订单号等）
+    used_by_staff_id INTEGER NULL,            -- 兑换账号
+    used_at TEXT NULL,                        -- ⚠️ TEXT：DATETIME 列驱动读回会带 +8h 偏移
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_activation_codes_status ON activation_codes(status);
+-- 内置种子激活码（测试/演示用：--test 独立测试库每次重建，本行只在全新库生效）
+INSERT INTO activation_codes (code, months, note) VALUES
+    ('SEED-TEST-0001', 1, '内置测试激活码（1个月）'),
+    ('SEED-TEST-0002', 12, '内置测试激活码（12个月）');
 
 -- ==================== 6. 索引 ====================
 CREATE INDEX IF NOT EXISTS idx_room_types_store ON room_types(store_id);
