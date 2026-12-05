@@ -135,9 +135,10 @@ local function overlaps(o, checkIn, checkOut)
 end
 
 -- 房间在 [checkIn, checkOut) 的占用情况（基于内存 orders）
--- 返回 { whole = true(整房空闲), freeBeds = nil }（标准房）
---      { whole = false, freeBeds = {"床位A", …} }（青旅房，可能为空表）
-function M.roomVacancy(cache, room, checkIn, checkOut)
+-- bedMode: true=床位房按床位分 / false=整房预订；nil=按房间 beds 字段推断（兼容旧调用）
+-- 返回 { whole = true(整房空闲), freeBeds = nil }（整房预订）
+--      { whole = false, freeBeds = {"床位A", …} }（床位房，可能为空表）
+function M.roomVacancy(cache, room, checkIn, checkOut, bedMode)
     local wholeBlocked = false
     local busy = {}
     for _, o in ipairs(cache.orders) do
@@ -150,8 +151,14 @@ function M.roomVacancy(cache, room, checkIn, checkOut)
         end
     end
 
-    if room._beds == nil or next(room._beds) == nil then
+    if bedMode == nil then bedMode = (room._beds ~= nil and next(room._beds) ~= nil) end
+    -- 整房预订：整间房作为一个可订单元，床位配置不参与
+    if bedMode == false then
         return { whole = not wholeBlocked, freeBeds = nil }
+    end
+    -- 床位房：没有床位配置的房间不可作为整房占用，避免误占整间
+    if room._beds == nil or next(room._beds) == nil then
+        return { whole = false, freeBeds = {} }
     end
     local free = {}
     if not wholeBlocked then
@@ -175,11 +182,14 @@ function M.findLinkedOrders(cache, sid, extOrderId)
     local list = {}
     for _, o in ipairs(cache.orders) do
         if tostring(o.store_id) == tostring(sid) then
-            if o.order_no == base then
+            local no = tostring(o.order_no or "")
+            if no == base then
                 list[#list + 1] = o
-            else
-                local rest = tostring(o.order_no or ""):match("^MT(.+)%-%d+$")
-                if rest == base then list[#list + 1] = o end
+            elseif no:sub(1, #base) == base then
+                -- 多间房：MT{单号}-2/-3…；用前缀 + 纯数字尾判断，
+                -- 避免美团单号自带 -00002 时被正则误剥成 mt
+                local tail = no:sub(#base + 1)
+                if tail:match("^%-%d+$") then list[#list + 1] = o end
             end
         end
     end
@@ -289,6 +299,10 @@ function M.assignOne(mtRow, sid, orm, json, cache)
         return fail("未匹配到本地房型：" .. M.cleanRoomName(mtRow.room_name))
     end
 
+    -- 房型预订方式：mode='bed' 按床位分，mode='room' 按整房分；老数据无 mode 时按房间 beds 推断
+    local bedMode = nil
+    if rt.mode ~= nil and rt.mode ~= "" then bedMode = (rt.mode == "bed") end
+
     -- 4. 候选房间（维修房不参与；楼层、房号升序；房号数值优先排序）
     local rooms = {}
     for _, r in ipairs(cache.rooms) do
@@ -312,7 +326,7 @@ function M.assignOne(mtRow, sid, orm, json, cache)
     local picked = {}   -- { {room=…, bed=…|nil} }
     local have = 0
     for _, room in ipairs(rooms) do
-        local vac = M.roomVacancy(cache, room, checkIn, checkOut)
+        local vac = M.roomVacancy(cache, room, checkIn, checkOut, bedMode)
         if vac.whole then
             have = have + 1
             if #picked < need then picked[#picked + 1] = { room = room, bed = nil } end

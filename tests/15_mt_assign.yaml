@@ -260,6 +260,43 @@
     json=@assignment.action: created
     json=@assignment.rooms.0: "801"
 
+# ---------- 美团单号自带 -数字后缀：多间分房 / GET 仍能关联 assignment ----------
+# 注：放在计数断言用例之后执行，避免影响全量同步的 assigned/cancelled/skipped 统计
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "mt-00002"
+    json@roomName: "大床房"
+    json@roomCount: 2
+    json@checkIn: "2027-02-10"
+    json@checkOut: "2027-02-11"
+    json@status: 已确定
+  expect:
+    status: 200
+    json=@assignment.ok: true
+    json=@length@assignment.rooms: 2
+
+- url: /api/mt/orders
+  args:
+    header@storeapp: genv@as_token_a
+    query@q: "mt-00002"
+  expect:
+    status: 200
+    json@length@orders: 1
+    json=@orders.0.assignment.rooms.0: "101"
+
+# 取消时按完整美团单号找到全部占用单（含 -2）
+- url: /api/mt/orders
+  method: post
+  args:
+    header@storeapp: genv@as_token_a
+    json@orderId: "mt-00002"
+    json@status: 已取消
+  expect:
+    status: 200
+    json=@assignment.action: cancelled
+
 # ---------- 门店隔离：B 店不分配 A 店订单 ----------
 
 - url: /api/staff/auth/login

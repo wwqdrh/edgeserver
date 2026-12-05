@@ -43,6 +43,14 @@ local roomsRes = state.orm().table({"rooms"}).where({store_id = sid}).find({}).e
 if roomsRes.err == nil then
     for _, r in ipairs(roomsRes.res or {}) do roomNoById[tostring(r.id)] = tostring(r.room_number or "") end
 end
+-- 美团单号可能是 mt-100001 / 9001500001 这类带数字后缀的形式，
+-- 不能无条件剥掉末尾 -N（那会把它误还原成 mt / 90015000）。
+-- 以本次返回的美团单号为准：优先整串匹配，才尝试剥掉多间房序号后缀。
+local extKnown = {}
+for _, row in ipairs(res.res or {}) do
+    extKnown[tostring(row.ext_order_id or "")] = true
+end
+
 local linkedByExt = {}
 -- map 条件 + Lua 过滤（raw where 有跨查询状态泄漏，勿用）
 local linkedRes = state.orm().table({"orders"})
@@ -50,9 +58,17 @@ local linkedRes = state.orm().table({"orders"})
 if linkedRes.err == nil then
     for _, o in ipairs(linkedRes.res or {}) do
         if tostring(o.order_no or ""):sub(1, 2) == "MT" then
-        -- 订单号约定 MT{美团单号}[-N]；美团单号本身可含「-」（手工单），剥掉末尾 -N 后缀还原
+        -- 订单号约定 MT{美团单号}[-N]；先整串命中，再考虑剥掉 -N
         local rest = o.order_no:match("^MT(.+)$")
-        local ext = rest and (rest:match("^(.+)%-%d+$") or rest) or nil
+        local ext = nil
+        if rest ~= nil then
+            if extKnown[rest] then
+                ext = rest
+            else
+                local base = rest:match("^(.+)%-%d+$")
+                if base ~= nil and extKnown[base] then ext = base end
+            end
+        end
         if ext ~= nil then
             local a = linkedByExt[ext]
             if a == nil then
