@@ -30,11 +30,11 @@ local room = row.res[1]
 
 local confRes = state.orm()
     .table({"orders"})
-    .where({"room_id = ? AND store_id = ? AND status IN ('booked', 'checked_in') AND check_in_date < ? AND check_out_date > ?", id, sid, endDate, start})
-    .order("id ASC")
+    .where({"store_id = ? AND room_id = ? AND status IN ('booked', 'checked_in') AND check_in_date < ? AND check_out_date > ?", sid, id, endDate, start})
     .find({})
     .exec("base")
 local conflicts = (confRes.err == nil) and (confRes.res or {}) or {}
+table.sort(conflicts, function(a, b) return (a.id or 0) < (b.id or 0) end)
 
 local beds = nil
 if room.beds ~= nil and room.beds ~= "" then

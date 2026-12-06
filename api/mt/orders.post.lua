@@ -138,6 +138,7 @@ ctx.json(200, {
         action = assignment.action,
         rooms = assignment.rooms,
         beds = assignment.beds,
+        pendingClean = assignment.pendingClean or {},
         reason = assignment.reason or ""
     },
     order = {

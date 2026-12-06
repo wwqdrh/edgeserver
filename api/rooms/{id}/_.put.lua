@@ -76,7 +76,11 @@ if type(body) == "table" and body.beds ~= nil then
                 return
             end
             seen[bname] = true
-            norm[#norm + 1] = {name = bname, price = tonumber(b and b.price or 0) or 0}
+            local nb = {name = bname, price = tonumber(b and b.price or 0) or 0}
+            -- 床位保洁状态透传（beds JSON status 字段：'dirty'=待保洁，完成保洁由调用方去掉该键）
+            local bst = tostring(b and b.status or "")
+            if bst ~= "" then nb.status = bst end
+            norm[#norm + 1] = nb
         end
         patch.beds = norm
     else

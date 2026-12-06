@@ -34,6 +34,9 @@
   expect:
     status: 200
     json=@data.14.base_status: clean
+    # 床位粒度保洁：oA（床位A）退房只标脏该床位，房间级不动
+    json=@data.14.beds.0.status: dirty
+    json=@data.14.beds.1.status: null
 - url: /api/orders/:id/status
   method: patch
   args:
@@ -49,7 +52,10 @@
     header@storeapp: genv@user_token
   expect:
     status: 200
-    json=@data.14.base_status: dirty
+    # oB（床位B）也退房后：两张床均标脏，房间级 base_status 仍为 clean
+    json=@data.14.base_status: clean
+    json=@data.14.beds.0.status: dirty
+    json=@data.14.beds.1.status: dirty
 - url: /api/orders/:id/status
   method: patch
   args:
@@ -74,7 +80,9 @@
     header@storeapp: genv@user_token
   expect:
     status: 200
-    json=@data.17.base_status: dirty
+    # 306 房床位单退房：仅床位A 标脏
+    json=@data.17.base_status: clean
+    json=@data.17.beds.0.status: dirty
 - url: /api/orders/:id/status
   method: patch
   args:

@@ -1,0 +1,153 @@
+# 功能：订单状态自动流转：settings 读写/格式校验 + 惰性触发（GET /orders 按门店入住/退房时间推进到点订单、退房联动房间置脏）
+# 时间相关断言用「远期/远期以前」日期规避当天时刻差异：2020 年订单必已到入住与退房时点，2099 年必未到
+
+# ---------- 设置接口：默认值 / 更新 / 非法格式 ----------
+
+- url: /api/settings
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@data.checkin_time: "12:00"
+    json=@data.checkout_time: "14:00"
+
+- url: /api/settings
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    json@checkout_time: "11:30"
+  expect:
+    status: 200
+    json=@data.checkin_time: "12:00"
+    json=@data.checkout_time: "11:30"
+
+- url: /api/settings
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    json@checkin_time: "14:00"
+  expect:
+    status: 200
+    json=@data.checkin_time: "14:00"
+    json=@data.checkout_time: "11:30"
+
+- url: /api/settings
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    json@checkin_time: "25:00"
+  expect:
+    status: 400
+
+- url: /api/settings
+  method: put
+  args:
+    header@storeapp: genv@user_token
+    json@checkout_time: "abc"
+  expect:
+    status: 400
+
+# ---------- 流转场景：新建无占用房间，过去日期订单经 GET /orders 自动推进 ----------
+
+- url: /api/rooms
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_number: "901"
+    json@floor: 9
+    json@room_type_id: 1
+    json@base_status: clean
+  expect:
+    status: 200
+    json=@msg: 房间创建成功
+  action:
+    json@data.id: senv@auto_room_a
+
+- url: /api/rooms
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_number: "902"
+    json@floor: 9
+    json@room_type_id: 1
+    json@base_status: clean
+  expect:
+    status: 200
+    json=@msg: 房间创建成功
+  action:
+    json@data.id: senv@auto_room_b
+
+# 已过退房日（2020-01-02 < 今日）→ 应自动 checked_out
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: genv@auto_room_a
+    json@guest_name: 自动退房客
+    json@check_in_date: 2020-01-01
+    json@check_out_date: 2020-01-02
+    json@amount: 100
+  expect:
+    status: 200
+    json=@data.status: booked
+
+# 已过入住日、未到退房日（2099）→ 应自动 checked_in
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: genv@auto_room_b
+    json@guest_name: 自动入住客
+    json@check_in_date: 2020-01-01
+    json@check_out_date: 2099-01-02
+    json@amount: 100
+  expect:
+    status: 200
+    json=@data.status: booked
+
+# 触发：GET /orders 进入时惰性执行流转
+- url: /api/orders
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@room_id: senv@auto_room_a
+  expect:
+    status: 200
+    json=@length@data: 1
+    json=@data.0.guest_name: 自动退房客
+    json=@data.0.status: checked_out
+
+- url: /api/orders
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@room_id: senv@auto_room_b
+  expect:
+    status: 200
+    json=@length@data: 1
+    json=@data.0.guest_name: 自动入住客
+    json=@data.0.status: checked_in
+
+# 房间联动：901 流转后无其他活跃订单 → dirty；902 仍有在住（checked_in）→ 保持 clean
+# （房间按 id ASC：种子 id 1-18 + 401(19) / 801(20) / 901(21) / 902(22)，索引 = id-1）
+- url: /api/rooms
+  method: get
+  args:
+    header@storeapp: genv@user_token
+  expect:
+    status: 200
+    json=@data.21.room_number: "901"
+    json=@data.21.base_status: dirty
+    json=@data.22.room_number: "902"
+    json=@data.22.base_status: clean
+
+# 幂等：再次 GET 不再产生变化，状态保持
+- url: /api/orders
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@room_id: senv@auto_room_a
+  expect:
+    status: 200
+    json=@data.0.status: checked_out

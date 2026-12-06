@@ -14,6 +14,10 @@ local sid = common.store()
 if sid == nil then return end
 sid = tonumber(sid)
 
+-- 惰性自动流转：按门店入住/退房时间推进到点订单（幂等，失败不阻断查询）
+local autostatus = require("autostatus")
+autostatus.run(sid, nil, nil, json)
+
 -- store_id 恒为过滤条件（数据隔离核心）
 local conds = {"store_id = ?"}
 local params = {sid}

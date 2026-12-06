@@ -98,3 +98,67 @@
   expect:
     status: 200
     json=@length@data: 4
+
+# ---------- income-trend 区间 + 粒度（独立时段 2030-08，不影响上方计数） ----------
+
+# 造一笔已知订单：300 元 / 3 晚 → 每晚分摊 100
+- url: /api/orders
+  method: post
+  args:
+    header@storeapp: genv@user_token
+    json@room_id: 1
+    json@guest_name: 收入分析客
+    json@check_in_date: 2030-08-10
+    json@check_out_date: 2030-08-13
+    json@amount: 300
+  expect:
+    status: 200
+    json=@msg: 订单创建成功
+
+# daily 粒度：区间内 3 晚各 100
+- url: /api/analytics/income-trend
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@start: 2030-08-01
+    query@end: 2030-08-31
+    query@period: daily
+  expect:
+    status: 200
+    json=@length@data: 3
+    json=@data.0.label: 08-10
+    json=@data.0.amount: 100
+    json=@data.0.count: 1
+    json=@data.0.refundAmount: 0
+    json=@data.0.netAmount: 100
+
+# monthly 粒度：归组为一个月，总额 300 / 3 晚
+- url: /api/analytics/income-trend
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@start: 2030-08-01
+    query@end: 2030-08-31
+    query@period: monthly
+  expect:
+    status: 200
+    json=@length@data: 1
+    json=@data.0.label: "2030-08"
+    json=@data.0.amount: 300
+    json=@data.0.count: 3
+    json=@data.0.netAmount: 300
+
+# weekly 粒度：标签为 YYYY-Wnn 形态
+- url: /api/analytics/income-trend
+  method: get
+  args:
+    header@storeapp: genv@user_token
+    query@start: 2030-08-01
+    query@end: 2030-08-31
+    query@period: weekly
+  expect:
+    status: 200
+    json=@data.0.amount: 300
+    json=@data.0.count: 3
+    json=@data.0.netAmount: 300
+

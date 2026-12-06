@@ -9,6 +9,10 @@ local sid = common.store()
 if sid == nil then return end
 sid = tonumber(sid)
 
+-- 惰性自动流转：保证看板统计/今日安排基于流转后的最新状态
+local autostatus = require("autostatus")
+autostatus.run(sid, nil, nil, json)
+
 local function round2(x) return math.floor((x or 0) * 100 + 0.5) / 100 end
 local function roundi(x) return math.floor((x or 0) + 0.5) end
 local function tots(s)

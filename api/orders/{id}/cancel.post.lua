@@ -25,14 +25,17 @@ if order.status == "cancelled" then
 end
 
 -- 房间释放判定（本门店）：无其他活跃订单时置 clean
+-- 床位单取消：客人未实际使用床位，无保洁联动，不动房间状态
 local roomStatus = nil
-local others = state.orm()
-    .table({"orders"})
-    .where({"store_id = ? AND room_id = ? AND id != ? AND status IN ('booked', 'checked_in')", sid, order.room_id, id})
-    .count({})
-    .exec("base")
-if others.err == nil and others.res.count == 0 then
-    roomStatus = "clean"
+if order.unit ~= "bed" then
+    local others = state.orm()
+        .table({"orders"})
+        .where({"store_id = ? AND room_id = ? AND id != ? AND status IN ('booked', 'checked_in')", sid, order.room_id, id})
+        .count({})
+        .exec("base")
+    if others.err == nil and others.res.count == 0 then
+        roomStatus = "clean"
+    end
 end
 
 local function nights(ci, co)

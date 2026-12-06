@@ -9,10 +9,10 @@
 --
 -- 防超卖核心：分配前逐候选单元做时段冲突校验，空间不足整单拒绝（不部分占用）。
 --
--- 实现约束：edge ORM 的 raw where（字符串条件）存在跨查询状态泄漏
---   （orders 表查询的 order_no 会泄漏进下一次 room_types 查询报 no such column），
---   因此本模块全部用 map 条件查询，冲突/关联判定一律在内存中过滤；批量分房时
---   门店订单/房型/房间一次预取（assignMany 共享 cache），避免逐单重复读库。
+-- 实现说明：本模块用 map 条件查询、冲突/关联判定在内存中过滤——这是为批量分房
+--   做的一次性预取设计（assignMany 共享 cache，避免逐单重复读库）。
+--   历史：edge ORM raw where 曾有跨查询状态泄漏（2026-12-06 前的旧 libstate.so），
+--   当时 map 条件兼作规避手段；新版已修复（table() 重置指令），raw where 可放心使用。
 
 local M = {}
 
@@ -126,6 +126,33 @@ function M.loadCache(orm, sid, json)
     return cache
 end
 
+-- ==================== 保洁状态判定 ====================
+
+-- 单元是否待打扫：床位单元看 beds[].status；整房单元看 base_status
+-- （分房不因脏而拒绝，但排序干净优先、结果带 pendingClean 提示前台打扫）
+function M.unitDirty(room, bedName)
+    if bedName ~= nil then
+        for _, b in ipairs(room._beds or {}) do
+            if tostring(b.name or "") == tostring(bedName) then
+                return tostring(b.status or "") == "dirty"
+            end
+        end
+        return false
+    end
+    return tostring(room.base_status or "") == "dirty"
+end
+
+-- 房间是否含待打扫单元：整房看 base_status；床位房看任一床位 status='dirty'
+function M.roomHasDirtyUnit(room)
+    if room._beds ~= nil and next(room._beds) ~= nil then
+        for _, b in ipairs(room._beds) do
+            if tostring(b.status or "") == "dirty" then return true end
+        end
+        return false
+    end
+    return tostring(room.base_status or "") == "dirty"
+end
+
 -- ==================== 内存占用判定 ====================
 
 -- 订单是否占用期与 [checkIn, checkOut) 重叠（活跃 = booked/checked_in）
@@ -166,6 +193,12 @@ function M.roomVacancy(cache, room, checkIn, checkOut, bedMode)
             if not busy[tostring(b.name or "")] then free[#free + 1] = tostring(b.name) end
         end
     end
+    -- 同房内干净床位优先：待保洁床位垫底，有干净床先分干净床
+    table.sort(free, function(x, y)
+        local dx, dy = M.unitDirty(room, x), M.unitDirty(room, y)
+        if dx ~= dy then return dy end  -- 脏的后排
+        return false
+    end)
     return { whole = false, freeBeds = free }
 end
 
@@ -303,7 +336,7 @@ function M.assignOne(mtRow, sid, orm, json, cache)
     local bedMode = nil
     if rt.mode ~= nil and rt.mode ~= "" then bedMode = (rt.mode == "bed") end
 
-    -- 4. 候选房间（维修房不参与；楼层、房号升序；房号数值优先排序）
+    -- 4. 候选房间（维修房不参与；干净房优先、待保洁垫底；同级按楼层、房号升序）
     local rooms = {}
     for _, r in ipairs(cache.rooms) do
         if tonumber(r.room_type_id) == tonumber(rt.id)
@@ -313,6 +346,10 @@ function M.assignOne(mtRow, sid, orm, json, cache)
     end
     if next(rooms) == nil then return fail("房型「" .. rt.name .. "」下没有可用房间") end
     table.sort(rooms, function(a, b)
+        -- 待打扫的房间垫底（床位房按是否有脏床判定）
+        local da = M.roomHasDirtyUnit(a)
+        local db = M.roomHasDirtyUnit(b)
+        if da ~= db then return db end
         if a.floor ~= b.floor then return (a.floor or 0) < (b.floor or 0) end
         local na, nb = tonumber(a.room_number), tonumber(b.room_number)
         if na ~= nil and nb ~= nil then return na < nb end
@@ -347,6 +384,7 @@ function M.assignOne(mtRow, sid, orm, json, cache)
     local createdIds = {}
     local assignedRooms = {}
     local assignedBeds = {}
+    local pendingClean = {}   -- 分到待打扫单元的提示列表："101-1床" / "102"
     for i, pick in ipairs(picked) do
         local orderNo = i == 1 and base or (base .. "-" .. i)
         state.orm().table({"orders"}).create({{
@@ -375,9 +413,14 @@ function M.assignOne(mtRow, sid, orm, json, cache)
         end
         assignedRooms[#assignedRooms + 1] = tostring(pick.room.room_number or "")
         if pick.bed ~= nil then assignedBeds[#assignedBeds + 1] = pick.bed end
+        if M.unitDirty(pick.room, pick.bed) then
+            local label = tostring(pick.room.room_number or "")
+            if pick.bed ~= nil then label = label .. "-" .. tostring(pick.bed) .. "床" end
+            pendingClean[#pendingClean + 1] = label
+        end
     end
     if #createdIds == 0 then return fail("占用订单写入失败") end
-    return { ok = true, action = "created", rooms = assignedRooms, beds = assignedBeds, orderIds = createdIds }
+    return { ok = true, action = "created", rooms = assignedRooms, beds = assignedBeds, orderIds = createdIds, pendingClean = pendingClean }
 end
 
 -- 批量分配（全量同步语义：未分配的创建占用单，已分配的同步状态，取消单释放房间）
@@ -401,6 +444,7 @@ function M.assignMany(mtRows, sid, orm, json)
             action = r.action,
             rooms = r.rooms,
             beds = r.beds,
+            pendingClean = r.pendingClean or {},
             reason = r.reason or ""
         }
     end

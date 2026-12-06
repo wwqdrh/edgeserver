@@ -78,18 +78,14 @@ elseif newRoomId ~= tonumber(order.room_id) then
     end
 end
 
--- 原房间联动（仅真正换走时）：床位单无其他活跃单置 dirty；整房单置 clean（活跃计数限本门店）
+-- 原房间/床位联动（仅真正换走时）：床位单标记原床位 dirty（beds JSON status 字段，退一张床只脏一张床）；整房单置 clean
+local bedstatus = require("bedstatus")
+local now = os.date("%Y-%m-%d %H:%M:%S")
 local oldRoomStatus = nil
+local oldBedStep = nil
 if newRoomId ~= tonumber(order.room_id) then
     if isBed then
-        local others = state.orm()
-            .table({"orders"})
-            .where({"store_id = ? AND room_id = ? AND id != ? AND status IN ('booked', 'checked_in')", sid, order.room_id, id})
-            .count({})
-            .exec("base")
-        if others.err == nil and others.res.count == 0 then
-            oldRoomStatus = "dirty"
-        end
+        oldBedStep = bedstatus.bedStep(sid, order.room_id, order.bed_name, true, now, json)
     else
         oldRoomStatus = "clean"
     end
@@ -97,7 +93,6 @@ end
 
 -- 差价退款记录（total_diff < 0 时）：refund_no = 门店内 RF{当天}{3位序号}
 local refundRec = nil
-local now = os.date("%Y-%m-%d %H:%M:%S")
 local today = os.date("%Y%m%d")
 local steps = {}
 
@@ -105,6 +100,9 @@ local orderPatch = {room_id = newRoomId, check_out_date = newCo, updated_at = no
 if isBed then orderPatch.bed_name = newBedName end
 steps[#steps + 1] = state.orm().table({"orders"}).where({"store_id = ? AND id = ?", sid, id}).update({orderPatch}).data
 
+if oldBedStep ~= nil then
+    steps[#steps + 1] = oldBedStep
+end
 if oldRoomStatus ~= nil then
     steps[#steps + 1] = state.orm().table({"rooms"}).where({"store_id = ? AND id = ?", sid, order.room_id}).update({{base_status = oldRoomStatus, updated_at = now}}).data
 end

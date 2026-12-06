@@ -8,6 +8,7 @@
 -- tags=order
 
 local common = require("common").bind(ctx, json)
+local bedstatus = require("bedstatus")
 local arg = common.arg
 local sid = common.store()
 if sid == nil then return end
@@ -58,18 +59,22 @@ if originalNights > 0 and amount > 0 then
     refundAmount = round2(amount * (1 - actualNights / originalNights))
 end
 
--- 房间置脏判定（本门店）：无其他活跃订单时
+-- 房间/床位置脏判定（本门店）：床位单仅标记该床位 dirty；整房单无其他活跃订单时房间置脏
 local roomStatus = nil
-local others = state.orm()
-    .table({"orders"})
-    .where({"store_id = ? AND room_id = ? AND id != ? AND status IN ('booked', 'checked_in')", sid, order.room_id, id})
-    .count({})
-    .exec("base")
-if others.err == nil and others.res.count == 0 then
-    roomStatus = "dirty"
-end
-
+local bedStep = nil
 local now = os.date("%Y-%m-%d %H:%M:%S")
+if order.unit == "bed" and order.bed_name ~= nil and order.bed_name ~= "" then
+    bedStep = bedstatus.bedStep(sid, order.room_id, order.bed_name, true, now, json)
+else
+    local others = state.orm()
+        .table({"orders"})
+        .where({"store_id = ? AND room_id = ? AND id != ? AND status IN ('booked', 'checked_in')", sid, order.room_id, id})
+        .count({})
+        .exec("base")
+    if others.err == nil and others.res.count == 0 then
+        roomStatus = "dirty"
+    end
+end
 local today = os.date("%Y%m%d")
 
 -- refund_no 门店内生成；UNIQUE(store_id, refund_no) 兜底重试
@@ -113,6 +118,9 @@ local refundRec = {
 local steps = {
     state.orm().table({"orders"}).where({"store_id = ? AND id = ?", sid, id}).update({{check_out_date = actual, status = "checked_out", updated_at = now}}).data
 }
+if bedStep ~= nil then
+    steps[#steps + 1] = bedStep
+end
 if roomStatus ~= nil then
     steps[#steps + 1] = state.orm().table({"rooms"}).where({"store_id = ? AND id = ?", sid, order.room_id}).update({{base_status = roomStatus, updated_at = now}}).data
 end

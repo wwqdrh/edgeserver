@@ -112,8 +112,10 @@
     status: 200
     json=@assignment.ok: true
     json=@assignment.action: created
-    json=@assignment.beds.0: 床位A
-    json=@assignment.beds.1: 床位B
+    # 干净优先排序：303 的床位A/B（04 退房）、床位C（05 换离）均已标脏 →
+    # 唯一干净床床位D 优先，第二个床位落到脏床兜底（A）
+    json=@assignment.beds.0: 床位D
+    json=@assignment.beds.1: 床位A
 
 # ---------- 房型未匹配 → 明确报错不误占 ----------
 
@@ -189,7 +191,7 @@
     query@q: "9001500006"
   expect:
     status: 200
-    json=@orders.0.assignment.beds.0: "303-床位A"
+    json=@orders.0.assignment.beds.0: "303-床位D"
 
 # ---------- assign 接口：单量幂等（已分配 → skipped）+ 全量同步 ----------
 

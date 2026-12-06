@@ -1,4 +1,4 @@
-# 功能：换房编排用例：同房换床不动房态、跨房置脏、差价退款、缺目标床位 400、目标房间/床位冲突 400
+# 功能：换房编排用例：同房换床不动房态、跨房标脏原床位（床位粒度）、差价退款、缺目标床位 400、目标房间/床位冲突 400
 - url: /api/orders
   method: post
   args:
@@ -72,7 +72,9 @@
     header@storeapp: genv@user_token
   expect:
     status: 200
-    json=@data.14.base_status: dirty
+    # 床位粒度保洁：oCR 换离 303 只标脏原床位C，房间级 base_status 不动
+    json=@data.14.base_status: clean
+    json=@data.14.beds.2.status: dirty
 - url: /api/orders/:id/change-room
   method: post
   args:

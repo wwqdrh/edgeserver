@@ -75,6 +75,15 @@ end
 
 ctx.json(200, {msg = "查询成功", data = {
     totalOrders = totalOrders,
+    totalAmount = round2(totalAmount),
+    completedOrders = (function()
+        local n = 0
+        for _, o in ipairs(inRange) do
+            if o.status == "checked_out" then n = n + 1 end
+        end
+        return n
+    end)(),
+    refundCount = #refundsInRange,
     netIncome = round2(totalAmount - partialRefundForActive),
     totalRefund = round2(totalRefund),
     avgAmount = activeCount > 0 and roundi(totalAmount / activeCount) or 0,
